@@ -15,6 +15,9 @@
 	--cce-gold: #b08d57;
 	--cce-ink: #2b2622;
 	--cce-muted: #6b625a;
+	--cce-copper: #b08d57;
+	--cce-line: #e4ddd4;
+	--cce-tint: #f5f1eb;
 	font-family: inherit;
 	color: var(--cce-ink);
 }
