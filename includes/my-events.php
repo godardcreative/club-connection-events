@@ -1,22 +1,16 @@
 <?php
 /**
- * [cce_my_events]: a member's events, inside the community.
+ * My Events: a signed-in guest's RSVPs and tickets.
  *
- * Three parts, read from the attendance table (attendance.php) and the
- * member's own community-calendar submissions:
+ * Shows in WooCommerce > My Account as an "Events" tab, and anywhere else
+ * through [cce_my_events]. Two parts, read from the attendance table:
  *
- *   You're going          upcoming dates she has RSVPed to
- *   Events I've attended  dates she checked in at, each with "Who was there"
- *   Events I've posted    events she submitted, with View and private Edit links
+ *   You're going   upcoming dates with a live RSVP or ticket, each RSVP with
+ *                  a "Can't make it?" link (tickets cancel through the order)
+ *   Past events    dates checked in at the door
  *
- * The page holding it (/my-events/) uses the FluentCommunity Frame template so
- * it sits inside the community header and sidebar. "Who was there" lists other
- * members' names, so it renders only for logged-in visitors, like the page.
- *
- * Edit links point at the page holding [cce_event_form]:
- *   add_filter( 'cce_events/submission_page_url', function () {
- *       return home_url( '/submit-an-event/' );
- *   } );
+ * Rows match the account by user ID, or by email for anyone who RSVPed
+ * before creating an account.
  *
  * @package CCE_Events
  */
@@ -28,125 +22,166 @@ if ( ! defined( 'ABSPATH' ) ) {
 add_shortcode( 'cce_my_events', 'cce_my_events_shortcode' );
 
 /**
+ * The My Account endpoint slug.
+ *
+ * @return string
+ */
+function cce_events_my_account_slug() {
+	return sanitize_title( (string) apply_filters( 'cce_events_my_account_slug', 'events' ) );
+}
+
+/**
+ * Register the My Account endpoint. Flushed on activation and on every
+ * version change (see cce_events_maybe_flush_rewrites), so it never 404s.
+ */
+function cce_events_my_account_endpoint() {
+	add_rewrite_endpoint( cce_events_my_account_slug(), EP_ROOT | EP_PAGES );
+}
+add_action( 'init', 'cce_events_my_account_endpoint' );
+
+/**
+ * WooCommerce needs the endpoint as a query var too.
+ *
+ * @param array $vars Query vars.
+ * @return array
+ */
+function cce_events_my_account_query_var( $vars ) {
+	$vars[ cce_events_my_account_slug() ] = cce_events_my_account_slug();
+	return $vars;
+}
+add_filter( 'woocommerce_get_query_vars', 'cce_events_my_account_query_var' );
+
+/**
+ * Add "Events" to the My Account menu, before Log out.
+ *
+ * @param array $items Menu items.
+ * @return array
+ */
+function cce_events_my_account_menu( $items ) {
+	$slug   = cce_events_my_account_slug();
+	$logout = isset( $items['customer-logout'] ) ? $items['customer-logout'] : null;
+	unset( $items['customer-logout'] );
+	$items[ $slug ] = __( 'Events', 'club-connection-events' );
+	if ( null !== $logout ) {
+		$items['customer-logout'] = $logout;
+	}
+	return $items;
+}
+add_filter( 'woocommerce_account_menu_items', 'cce_events_my_account_menu' );
+
+/**
+ * The tab's content.
+ */
+function cce_events_my_account_content() {
+	echo cce_my_events_shortcode(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside.
+}
+
+/**
+ * Hook the content to the endpoint once the slug is known.
+ */
+function cce_events_my_account_hook() {
+	add_action( 'woocommerce_account_' . cce_events_my_account_slug() . '_endpoint', 'cce_events_my_account_content' );
+}
+add_action( 'init', 'cce_events_my_account_hook' );
+
+/**
+ * Rows for the signed-in user: by account, plus any under their email from
+ * before they had one.
+ *
+ * @param WP_User $user User.
+ * @return object[]
+ */
+function cce_myevents_rows( $user ) {
+	global $wpdb;
+	$table = cce_events_attendance_table();
+	return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d OR ( user_id = 0 AND email = %s )", (int) $user->ID, strtolower( (string) $user->user_email ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+}
+
+/**
  * The shortcode.
  *
  * @return string
  */
 function cce_my_events_shortcode() {
-	$form_page = trim( (string) apply_filters( 'cce_events/submission_page_url', home_url( '/community-calendar/' ) ) );
-
 	if ( ! is_user_logged_in() ) {
 		$login_url = wp_login_url( get_permalink() );
-		return cce_myevents_styles() . '<div class="cce-me"><p class="cce-me-empty"><a href="' . esc_url( $login_url ) . '">' . esc_html__( 'Log in', 'club-connection-events' ) . '</a> ' . esc_html__( 'to see the events you have attended and posted.', 'club-connection-events' ) . '</p></div>';
+		return cce_myevents_styles() . '<div class="cce-me"><p class="cce-me-empty"><a href="' . esc_url( $login_url ) . '">' . esc_html__( 'Sign in', 'club-connection-events' ) . '</a> ' . esc_html__( 'to see your RSVPs and tickets.', 'club-connection-events' ) . '</p></div>';
 	}
 
-	$user_id = get_current_user_id();
-	$today   = current_time( 'Y-m-d' );
+	$user  = wp_get_current_user();
+	$today = current_time( 'Y-m-d' );
 
 	$going    = array();
 	$attended = array();
-	foreach ( cce_events_attendance_for_user( $user_id ) as $row ) {
-		$d = cce_myevents_event( (int) $row->event_id );
+	foreach ( cce_myevents_rows( $user ) as $row ) {
+		$d = cce_events_occurrence_data( (int) $row->event_id );
 		if ( ! $d ) {
 			continue;
 		}
 		if ( $row->checked_in_at ) {
-			$attended[] = array( 'd' => $d, 'row' => $row );
+			$attended[] = array(
+				'd'   => $d,
+				'row' => $row,
+			);
 		} elseif ( $row->rsvp_at && $d['date'] >= $today && 'cancelled' !== $d['status'] ) {
-			$going[] = array( 'd' => $d, 'row' => $row );
+			$going[] = array(
+				'd'   => $d,
+				'row' => $row,
+			);
 		}
 	}
-	usort( $going, function ( $a, $b ) { return strcmp( $a['d']['date'] . $a['d']['start'], $b['d']['date'] . $b['d']['start'] ); } );
-	usort( $attended, function ( $a, $b ) { return strcmp( $b['d']['date'], $a['d']['date'] ); } );
-
-	$posted = cce_myevents_posted( $user_id );
+	usort(
+		$going,
+		function ( $a, $b ) {
+			return strcmp( $a['d']['date'] . $a['d']['start'], $b['d']['date'] . $b['d']['start'] );
+		}
+	);
+	usort(
+		$attended,
+		function ( $a, $b ) {
+			return strcmp( $b['d']['date'], $a['d']['date'] );
+		}
+	);
 
 	ob_start();
 	echo cce_myevents_styles(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
 	?>
 	<div class="cce-me">
-		<header class="cce-me-head">
-			<div>
-				<p class="cce-me-lede"><?php esc_html_e( "Gatherings you've shown up for, and the ones you've shared with the community.", 'club-connection-events' ); ?></p>
+		<section class="cce-me-section" aria-labelledby="cce-me-going">
+			<div class="cce-me-section-head">
+				<h2 id="cce-me-going"><?php esc_html_e( "You're going", 'club-connection-events' ); ?></h2>
+				<span><?php esc_html_e( 'Your RSVPs and tickets', 'club-connection-events' ); ?></span>
 			</div>
-			<?php if ( $form_page ) : ?>
-				<a class="cce-me-btn" href="<?php echo esc_url( $form_page ); ?>">
-					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
-					<?php esc_html_e( 'Post an event', 'club-connection-events' ); ?>
-				</a>
-			<?php endif; ?>
-		</header>
-
-		<?php if ( $going ) : ?>
-			<section class="cce-me-section" aria-labelledby="cce-me-going">
-				<div class="cce-me-section-head">
-					<h2 id="cce-me-going"><?php esc_html_e( "You're going", 'club-connection-events' ); ?></h2>
-					<span><?php esc_html_e( 'From your RSVPs', 'club-connection-events' ); ?></span>
-				</div>
+			<?php if ( $going ) : ?>
 				<div class="cce-me-going">
 					<?php foreach ( $going as $item ) : ?>
 						<?php cce_myevents_going_card( $item['d'], $item['row'] ); ?>
 					<?php endforeach; ?>
 				</div>
-			</section>
-		<?php endif; ?>
-
-		<section class="cce-me-section" aria-labelledby="cce-me-attended">
-			<div class="cce-me-section-head">
-				<h2 id="cce-me-attended"><?php esc_html_e( "Events I've attended", 'club-connection-events' ); ?></h2>
-				<span><?php esc_html_e( 'Counted when you check in', 'club-connection-events' ); ?></span>
-			</div>
-			<?php if ( $attended ) : ?>
-				<div class="cce-me-grid">
-					<?php foreach ( $attended as $item ) : ?>
-						<?php cce_myevents_attended_card( $item['d'], $user_id ); ?>
-					<?php endforeach; ?>
-				</div>
 			<?php else : ?>
-				<p class="cce-me-note"><?php esc_html_e( 'Log in when you check in at a gathering and it will show up here.', 'club-connection-events' ); ?></p>
+				<p class="cce-me-note">
+					<?php esc_html_e( 'Nothing on your calendar yet.', 'club-connection-events' ); ?>
+					<a href="<?php echo esc_url( cce_events_listing_url() ); ?>"><?php esc_html_e( 'See upcoming events', 'club-connection-events' ); ?></a>
+				</p>
 			<?php endif; ?>
 		</section>
 
-		<section class="cce-me-section" aria-labelledby="cce-me-posted">
-			<div class="cce-me-section-head">
-				<h2 id="cce-me-posted"><?php esc_html_e( "Events I've posted", 'club-connection-events' ); ?></h2>
-				<span><?php esc_html_e( 'On the Community Calendar', 'club-connection-events' ); ?></span>
-			</div>
-			<div class="cce-me-list">
-				<?php foreach ( $posted as $p ) : ?>
-					<?php cce_myevents_posted_row( $p, $form_page, $today ); ?>
-				<?php endforeach; ?>
-				<div class="cce-me-list-foot">
-					<?php if ( ! $posted ) : ?>
-						<?php esc_html_e( "You haven't posted an event yet.", 'club-connection-events' ); ?>
-					<?php else : ?>
-						<?php esc_html_e( 'Hosting something founders would love?', 'club-connection-events' ); ?>
-					<?php endif; ?>
-					<?php if ( $form_page ) : ?>
-						<a href="<?php echo esc_url( $form_page ); ?>"><?php esc_html_e( 'Post it to the Community Calendar', 'club-connection-events' ); ?></a>.
-					<?php endif; ?>
+		<?php if ( $attended ) : ?>
+			<section class="cce-me-section" aria-labelledby="cce-me-attended">
+				<div class="cce-me-section-head">
+					<h2 id="cce-me-attended"><?php esc_html_e( 'Past events', 'club-connection-events' ); ?></h2>
+					<span><?php esc_html_e( 'Counted when you check in at the door', 'club-connection-events' ); ?></span>
 				</div>
-			</div>
-		</section>
+				<div class="cce-me-grid">
+					<?php foreach ( $attended as $item ) : ?>
+						<?php cce_myevents_attended_card( $item['d'] ); ?>
+					<?php endforeach; ?>
+				</div>
+			</section>
+		<?php endif; ?>
 	</div>
 	<?php
 	return ob_get_clean();
-}
-
-/**
- * Event data for an attendance row: an Event Date or a one-off event.
- *
- * @param int $event_id Event ID.
- * @return array|null
- */
-function cce_myevents_event( $event_id ) {
-	if ( 'cce_event_date' === get_post_type( $event_id ) ) {
-		return cce_events_occurrence_data( $event_id );
-	}
-	if ( 'cce_event' === get_post_type( $event_id ) ) {
-		return cce_events_event_data( $event_id );
-	}
-	return null;
 }
 
 /**
@@ -192,13 +227,16 @@ function cce_myevents_title( array $d ) {
 /**
  * One "You're going" card, with "Can't make it?" under RSVPs (not tickets).
  *
- * @param array       $d   Event data.
- * @param object|null $row Attendance row.
+ * @param array  $d   Event data.
+ * @param object $row Attendance row.
  */
-function cce_myevents_going_card( array $d, $row = null ) {
-	$cancel = ( $row && (int) $row->rsvp_entry_id && ! (int) $row->order_id && function_exists( 'cce_events_cancel_url' ) ) ? cce_events_cancel_url( (int) $row->rsvp_entry_id, $row->email ) : '';
-	$time  = $d['start'] ? date_i18n( 'g:i A', strtotime( '2000-01-01 ' . $d['start'] ) ) : '';
-	$where = cce_myevents_where( $d );
+function cce_myevents_going_card( array $d, $row ) {
+	$ticket = (int) $row->order_id;
+	$cancel = $ticket ? '' : cce_events_cancel_url( (int) $row->id, $row->email );
+	$time   = $d['start'] ? date_i18n( 'g:i A', strtotime( '2000-01-01 ' . $d['start'] ) ) : '';
+	$where  = cce_myevents_where( $d );
+	/* translators: %d: number of people. */
+	$who    = sprintf( _n( '%d person', '%d people', max( 1, (int) $row->party ), 'club-connection-events' ), max( 1, (int) $row->party ) );
 	?>
 	<div class="cce-me-going-item">
 	<a class="cce-me-going-card" href="<?php echo esc_url( $d['url'] ); ?>">
@@ -207,6 +245,7 @@ function cce_myevents_going_card( array $d, $row = null ) {
 			<span class="cce-me-card-title"><?php echo esc_html( cce_myevents_title( $d ) ); ?></span>
 			<span class="cce-me-card-meta"><?php echo esc_html( date_i18n( 'l', strtotime( $d['date'] . ' 12:00:00' ) ) . ( $time ? ' · ' . $time : '' ) ); ?></span>
 			<span class="cce-me-card-meta"><?php echo esc_html( $where ? $where : __( 'Location announced soon', 'club-connection-events' ) ); ?></span>
+			<span class="cce-me-card-meta"><?php echo esc_html( $who . ' · ' . ( $ticket ? __( 'Ticket', 'club-connection-events' ) : __( 'RSVP', 'club-connection-events' ) ) ); ?></span>
 		</span>
 	</a>
 	<?php if ( $cancel ) : ?>
@@ -217,19 +256,12 @@ function cce_myevents_going_card( array $d, $row = null ) {
 }
 
 /**
- * One attended card, with "Who was there".
+ * One past-event card.
  *
- * @param array $d       Event data.
- * @param int   $user_id The viewer.
+ * @param array $d Event data.
  */
-function cce_myevents_attended_card( array $d, $user_id ) {
-	$where  = cce_myevents_where( $d );
-	$others = array();
-	foreach ( cce_events_attendance_for_event( $d['id'] ) as $r ) {
-		if ( $r->checked_in_at && (int) $r->user_id !== (int) $user_id ) {
-			$others[] = $r;
-		}
-	}
+function cce_myevents_attended_card( array $d ) {
+	$where = cce_myevents_where( $d );
 	?>
 	<article class="cce-me-card">
 		<?php cce_myevents_date_block( $d['date'] ); ?>
@@ -244,125 +276,9 @@ function cce_myevents_attended_card( array $d, $user_id ) {
 					<?php esc_html_e( 'Checked in', 'club-connection-events' ); ?>
 				</span>
 			</div>
-			<?php if ( $others ) : ?>
-				<details class="cce-me-who">
-					<summary>
-						<?php
-						/* translators: %d: number of other people. */
-						echo esc_html( sprintf( _n( 'Who was there (%d other)', 'Who was there (%d others)', count( $others ), 'club-connection-events' ), count( $others ) ) );
-						?>
-					</summary>
-					<ul>
-						<?php foreach ( $others as $r ) : ?>
-							<?php
-							$name = $r->name ? $r->name : __( 'A guest', 'club-connection-events' );
-							$url  = $r->user_id ? CCE_Events_Fluent_Adapter::profile_url( (int) $r->user_id ) : '';
-							?>
-							<li>
-								<?php if ( $url ) : ?>
-									<a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $name ); ?></a>
-								<?php else : ?>
-									<?php echo esc_html( $name ); ?>
-								<?php endif; ?>
-							</li>
-						<?php endforeach; ?>
-					</ul>
-				</details>
-			<?php endif; ?>
 		</div>
 	</article>
 	<?php
-}
-
-/**
- * The member's own community-calendar events, soonest upcoming first, then past.
- *
- * @param int $user_id User ID.
- * @return WP_Post[]
- */
-function cce_myevents_posted( $user_id ) {
-	$posts = get_posts(
-		array(
-			'post_type'          => 'cce_event',
-			'post_status'        => 'publish',
-			'author'             => (int) $user_id,
-			'posts_per_page'     => -1,
-			'ignore_custom_sort' => true,
-		)
-	);
-	$posts = array_values( array_filter( $posts, function ( $p ) { return ! cce_events_is_series( $p->ID ); } ) );
-
-	$today = current_time( 'Y-m-d' );
-	usort(
-		$posts,
-		function ( $a, $b ) use ( $today ) {
-			$da = cce_events_normalize_date( cce_myevents_field( $a->ID, 'event_date' ) );
-			$db = cce_events_normalize_date( cce_myevents_field( $b->ID, 'event_date' ) );
-			$pa = $da < $today;
-			$pb = $db < $today;
-			if ( $pa !== $pb ) {
-				return $pa ? 1 : -1;
-			}
-			return $pa ? strcmp( $db, $da ) : strcmp( $da, $db );
-		}
-	);
-	return $posts;
-}
-
-/**
- * One posted-event row.
- *
- * @param WP_Post $p         Event.
- * @param string  $form_page Page holding [cce_event_form].
- * @param string  $today     Y-m-d.
- */
-function cce_myevents_posted_row( $p, $form_page, $today ) {
-	$id    = $p->ID;
-	$date  = cce_events_normalize_date( cce_myevents_field( $id, 'event_date' ) );
-	$time  = cce_events_normalize_time( cce_myevents_field( $id, 'event_time' ) );
-	$link  = cce_myevents_field( $id, 'ticket_link' );
-	$view  = $link ? $link : get_permalink( $id );
-	$past  = $date && $date < $today;
-
-	$edit = '';
-	$key  = get_post_meta( $id, 'cce_edit_key', true );
-	if ( $form_page && $key && ! $past ) {
-		$edit = add_query_arg( array( 'cce_edit_id' => $id, 'cce_edit_key' => $key ), $form_page );
-	}
-	?>
-	<div class="cce-me-row">
-		<div class="cce-me-row-when">
-			<strong><?php echo esc_html( $date ? date_i18n( 'D, M j', strtotime( $date . ' 12:00:00' ) ) : '' ); ?></strong>
-			<?php if ( $time ) : ?>
-				<span><?php echo esc_html( date_i18n( 'g:i A', strtotime( '2000-01-01 ' . $time ) ) ); ?></span>
-			<?php endif; ?>
-		</div>
-		<div class="cce-me-row-what"><?php echo esc_html( wp_specialchars_decode( get_the_title( $p ), ENT_QUOTES ) ); ?></div>
-		<span class="cce-me-pill<?php echo $past ? ' is-past' : ''; ?>"><?php echo $past ? esc_html__( 'Past', 'club-connection-events' ) : esc_html__( 'Upcoming', 'club-connection-events' ); ?></span>
-		<div class="cce-me-row-actions">
-			<?php if ( $edit ) : ?>
-				<a class="cce-me-ghost" href="<?php echo esc_url( $edit ); ?>"><?php esc_html_e( 'Edit', 'club-connection-events' ); ?></a>
-			<?php endif; ?>
-			<a class="cce-me-link" href="<?php echo esc_url( $view ); ?>"<?php echo $link ? ' target="_blank" rel="noopener"' : ''; ?>><?php esc_html_e( 'View', 'club-connection-events' ); ?></a>
-		</div>
-	</div>
-	<?php
-}
-
-/**
- * Read an event field via ACF when available, falling back to post meta.
- *
- * @param int    $id  Post ID.
- * @param string $key Field.
- * @return mixed
- */
-function cce_myevents_field( $id, $key ) {
-	if ( function_exists( 'get_field' ) ) {
-		$val = get_field( $key, $id );
-	} else {
-		$val = get_post_meta( $id, $key, true );
-	}
-	return is_string( $val ) ? trim( $val ) : ( $val ? $val : '' );
 }
 
 /**
@@ -372,7 +288,7 @@ function cce_myevents_field( $id, $key ) {
  */
 function cce_myevents_styles() {
 	return '<style id="cce-my-events-css">
-.cce-me{--me-blue:#005E8C;--me-gold:#F9BE4A;--me-ink:#1f2328;--me-muted:#5a6168;--me-line:#e6e8eb;max-width:920px;margin:0 auto;padding:8px 24px 64px;box-sizing:border-box;color:var(--me-ink);display:flex;flex-direction:column;gap:40px}
+.cce-me{--me-blue:#3b2f28;--me-gold:#b08d57;--me-ink:#1f2328;--me-muted:#5a6168;--me-line:#e6e8eb;max-width:920px;margin:0 auto;padding:8px 24px 64px;box-sizing:border-box;color:var(--me-ink);display:flex;flex-direction:column;gap:40px}
 .cce-me *{box-sizing:border-box}
 .cce-me a,.cce-me .cce-me-list-foot a,.cce-me .cce-me-who a{color:var(--me-blue);text-decoration:underline;text-underline-offset:2px}.cce-me .cce-me-card-title a,.cce-me .cce-me-btn,.cce-me .cce-me-ghost,.cce-me .cce-me-link,.cce-me .cce-me-going-card{text-decoration:none}
 .cce-me-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding-bottom:24px;border-bottom:1px solid var(--me-line)}

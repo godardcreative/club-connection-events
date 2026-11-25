@@ -121,10 +121,10 @@ function cce_events_ics_serve() {
 	$lines   = array();
 	$lines[] = 'BEGIN:VCALENDAR';
 	$lines[] = 'VERSION:2.0';
-	$lines[] = 'PRODID:-//TLC SoCo//TLC Events ' . CCE_EVENTS_VERSION . '//EN';
+	$lines[] = 'PRODID:-//Club Connection//Club Connection Events ' . CCE_EVENTS_VERSION . '//EN';
 	$lines[] = 'CALSCALE:GREGORIAN';
 	$lines[] = 'METHOD:PUBLISH';
-	$lines[] = 'X-WR-CALNAME:' . cce_events_ics_escape( __( 'TLC SoCo Events', 'club-connection-events' ) );
+	$lines[] = 'X-WR-CALNAME:' . cce_events_ics_escape( sprintf( /* translators: %s: site name. */ __( '%s Events', 'club-connection-events' ), wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ) );
 	$lines[] = 'X-WR-TIMEZONE:' . $tz->getName();
 	$lines[] = 'REFRESH-INTERVAL;VALUE=DURATION:PT6H';
 	$lines[] = 'X-PUBLISHED-TTL:PT6H';
@@ -195,7 +195,7 @@ function cce_events_subscribe_shortcode( $atts = array() ) {
 	ob_start();
 	?>
 	<div class="cce-evsub">
-		<p class="cce-evsub-lead"><?php esc_html_e( 'Add every TLC gathering to your calendar. Locations fill in on their own as hosts confirm.', 'club-connection-events' ); ?></p>
+		<p class="cce-evsub-lead"><?php esc_html_e( 'Add every event to your calendar. New dates and details fill in on their own.', 'club-connection-events' ); ?></p>
 		<p class="cce-evsub-links">
 			<a class="cce-btn" href="<?php echo esc_url( $google ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Google Calendar', 'club-connection-events' ); ?></a>
 			<a class="cce-btn" href="<?php echo esc_url( $webcal, array( 'webcal', 'https', 'http' ) ); ?>"><?php esc_html_e( 'Apple or Outlook', 'club-connection-events' ); ?></a>

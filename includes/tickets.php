@@ -7,20 +7,34 @@
  * are read from that Event Date (falling back to the series default price) on
  * the server, so a browser cannot change what a ticket costs.
  *
+ * Club pricing: an active Club Connection member pays the club price when
+ * one is set, worked out again every time the cart totals, so signing in at
+ * checkout brings the price down and a browser can never pick its own price.
+ * A paused member, a guest, or a member who checks out signed out pays the
+ * general price. cce_events_ticket_price_for() is the one place that decides,
+ * and its filter receives the member's tier, so per-tier prices can be added
+ * later without touching the cart code.
+ *
+ * Checkout: ticket lines are refused by the WooCommerce Store API (block cart
+ * and checkout), so they only ever pay through the classic checkout, the path
+ * covered by the September 2026 audit.
+ *
  * A buyer can add guests on the event page. Each guest is optional: a guest
- * with an email gets her own attendance row and matches herself at check-in;
- * a guest with only a name, or no details at all, rides on the buyer's row as
- * part of her party.
+ * with an email gets their own attendance row and their own line on the door
+ * list; a guest with only a name, or no details at all, rides on the buyer's
+ * row as part of the party.
  *
  * When an order is paid, the buyer (and any guest with an email) land in the
- * attendance table as RSVPs, so ticket holders appear on the RSVP list email,
- * on My Events, and in "Who was there", exactly like a free RSVP.
+ * attendance table, so ticket holders appear on the door list, the RSVP list
+ * email and My Events, exactly like a free RSVP.
  *
- * Free events never touch WooCommerce. They keep their RSVP forms.
+ * Free events never touch WooCommerce. They use the RSVP form.
  *
  * Meta keys:
- *   cce_series_ticket_price   default price on a series
- *   cce_occ_ticket_price      price for one Event Date (blank: series default)
+ *   cce_series_ticket_price   general price on an Event
+ *   cce_series_club_price     club price on an Event (blank: members pay general)
+ *   cce_occ_ticket_price      general price for one Event Date (blank: the Event's)
+ *   cce_occ_club_price        club price for one Event Date (blank: the Event's)
  *   cce_occ_ticket_includes   short line shown with the price
  *   cce_occ_capacity          ticket limit for the date (blank: no limit)
  *   cce_occ_tickets_sold      running count of paid tickets (plugin-managed)
@@ -64,7 +78,7 @@ function cce_events_ticket_product_id( $create = true ) {
 	}
 
 	$product = new WC_Product_Simple();
-	$product->set_name( 'TLC Event Ticket' );
+	$product->set_name( __( 'Event Ticket', 'club-connection-events' ) );
 	$product->set_slug( 'cce-event-ticket' );
 	$product->set_status( 'publish' );
 	$product->set_catalog_visibility( 'hidden' );
@@ -72,7 +86,7 @@ function cce_events_ticket_product_id( $create = true ) {
 	$product->set_regular_price( '0' );
 	$product->set_tax_status( 'none' );
 	$product->set_manage_stock( false );
-	$product->set_short_description( 'Sells tickets for every paid TLC event. Prices, capacity and what is included live on each Event Date. Leave this product as it is.' );
+	$product->set_short_description( __( 'Sells tickets for every paid event. Prices, capacity and what is included live on each Event Date. Leave this product as it is.', 'club-connection-events' ) );
 	$id = (int) $product->save();
 
 	if ( $id ) {
@@ -135,6 +149,62 @@ function cce_events_ticket_price( $occ_id ) {
 	}
 	$series_id = cce_events_post_id( get_post_meta( $occ_id, 'cce_occ_series', true ) );
 	return $series_id ? cce_events_ticket_money( get_post_meta( $series_id, 'cce_series_ticket_price', true ) ) : null;
+}
+
+/**
+ * Club price for one Event Date: its own, else the Event's.
+ *
+ * @param int $occ_id Event Date ID.
+ * @return float|null Null when no club price is set anywhere.
+ */
+function cce_events_ticket_club_price( $occ_id ) {
+	$price = cce_events_ticket_money( get_post_meta( $occ_id, 'cce_occ_club_price', true ) );
+	if ( null !== $price ) {
+		return $price;
+	}
+	$series_id = cce_events_post_id( get_post_meta( $occ_id, 'cce_occ_series', true ) );
+	return $series_id ? cce_events_ticket_money( get_post_meta( $series_id, 'cce_series_club_price', true ) ) : null;
+}
+
+/**
+ * What one person pays for one ticket. The only place that decides.
+ *
+ * @param int $occ_id  Event Date ID.
+ * @param int $user_id User ID, 0 for a guest.
+ * @return array price (float|null), type (general|club).
+ */
+function cce_events_ticket_price_for( $occ_id, $user_id ) {
+	$general = cce_events_ticket_price( $occ_id );
+	$out     = array(
+		'price' => $general,
+		'type'  => 'general',
+	);
+	$member  = cce_events_club_member( $user_id );
+	if ( 'active' === $member['status'] ) {
+		$club = cce_events_ticket_club_price( $occ_id );
+		if ( null !== $club && ( null === $general || $club < $general ) ) {
+			$out = array(
+				'price' => $club,
+				'type'  => 'club',
+			);
+		}
+	}
+
+	/**
+	 * What one person pays for one ticket. Return the same shape.
+	 *
+	 * Per-tier pricing hooks in here: $member['tier_id'] says which club.
+	 *
+	 * @param array $out     price, type.
+	 * @param int   $occ_id  Event Date ID.
+	 * @param int   $user_id User ID.
+	 * @param array $member  status, tier_id, tier_name.
+	 */
+	$out = (array) apply_filters( 'cce_events_ticket_price_for', $out, $occ_id, $user_id, $member );
+	return array(
+		'price' => isset( $out['price'] ) && null !== $out['price'] ? round( max( 0, (float) $out['price'] ), 2 ) : null,
+		'type'  => isset( $out['type'] ) && 'club' === $out['type'] ? 'club' : 'general',
+	);
 }
 
 /**
@@ -224,7 +294,12 @@ function cce_events_ticket_summary( array $d ) {
 	if ( in_array( $state, array( 'none', 'external' ), true ) ) {
 		return '';
 	}
-	$out      = cce_events_ticket_format( (float) cce_events_ticket_price( $d['id'] ) );
+	$out  = cce_events_ticket_format( (float) cce_events_ticket_price( $d['id'] ) );
+	$club = cce_events_ticket_club_price( $d['id'] );
+	if ( null !== $club ) {
+		/* translators: %s: club price. */
+		$out .= ' · ' . sprintf( __( 'Club %s', 'club-connection-events' ), cce_events_ticket_format( $club ) );
+	}
 	$includes = trim( (string) get_post_meta( $d['id'], 'cce_occ_ticket_includes', true ) );
 	return $includes ? $out . ' · ' . $includes : $out;
 }
@@ -245,7 +320,11 @@ function cce_events_ticket_box( array $d ) {
 		return '';
 	}
 
-	$price    = (float) cce_events_ticket_price( $d['id'] );
+	$general  = (float) cce_events_ticket_price( $d['id'] );
+	$club     = cce_events_ticket_club_price( $d['id'] );
+	$mine     = cce_events_ticket_price_for( $d['id'], get_current_user_id() );
+	$price    = null === $mine['price'] ? $general : (float) $mine['price'];
+	$member   = cce_events_club_member( get_current_user_id() );
 	$includes = trim( (string) get_post_meta( $d['id'], 'cce_occ_ticket_includes', true ) );
 	$left     = cce_events_tickets_left( $d['id'] );
 	$max      = null === $left ? CCE_EVENTS_TICKET_MAX : min( CCE_EVENTS_TICKET_MAX, $left );
@@ -257,7 +336,35 @@ function cce_events_ticket_box( array $d ) {
 	<section id="tickets" class="cce-ed-rsvp cce-ed-tickets">
 		<div class="cce-ed-rsvp-intro">
 			<h2 class="cce-ed-h2"><?php esc_html_e( 'Tickets', 'club-connection-events' ); ?></h2>
-			<p class="cce-tix-price"><?php echo esc_html( cce_events_ticket_format( $price ) ); ?> <span><?php esc_html_e( 'per person', 'club-connection-events' ); ?></span></p>
+			<p class="cce-tix-price"><?php echo esc_html( cce_events_ticket_format( $general ) ); ?> <span><?php esc_html_e( 'per person', 'club-connection-events' ); ?></span></p>
+			<?php if ( null !== $club && $club < $general ) : ?>
+				<p class="cce-tix-club">
+					<?php
+					/* translators: %s: club price. */
+					echo esc_html( sprintf( __( 'Club members: %s per person', 'club-connection-events' ), cce_events_ticket_format( $club ) ) );
+					?>
+				</p>
+				<?php if ( 'club' === $mine['type'] ) : ?>
+					<p class="cce-tix-club-note">
+						<?php
+						/* translators: %s: club tier name. */
+						echo esc_html( sprintf( __( 'You are in %s, so your tickets are at the club price.', 'club-connection-events' ), $member['tier_name'] ) );
+						?>
+					</p>
+				<?php elseif ( 'paused' === $member['status'] ) : ?>
+					<p class="cce-tix-club-note"><?php esc_html_e( 'Your membership is paused, so tickets are at the general price.', 'club-connection-events' ); ?></p>
+				<?php elseif ( ! is_user_logged_in() ) : ?>
+					<p class="cce-tix-club-note">
+						<?php
+						printf(
+							/* translators: %s: sign-in link. */
+							esc_html__( 'Club member? %s for your price, or sign in at checkout.', 'club-connection-events' ),
+							'<a href="' . esc_url( wp_login_url( $d['url'] . '#tickets' ) ) . '">' . esc_html__( 'Sign in', 'club-connection-events' ) . '</a>'
+						);
+						?>
+					</p>
+				<?php endif; ?>
+			<?php endif; ?>
 			<?php if ( $includes ) : ?>
 				<p><?php echo esc_html( $includes ); ?></p>
 			<?php endif; ?>
@@ -297,7 +404,7 @@ function cce_events_ticket_box( array $d ) {
 					<?php endif; ?>
 					<fieldset class="cce-tix-guests" hidden>
 						<legend><?php esc_html_e( 'Your guests', 'club-connection-events' ); ?></legend>
-						<p class="cce-tix-hint"><?php esc_html_e( 'Optional. Add a name so we can greet her, and an email if she would like her own check-in.', 'club-connection-events' ); ?></p>
+						<p class="cce-tix-hint"><?php esc_html_e( 'Optional. Add a name so we can greet them, and an email if they would like their own confirmation and line on the guest list.', 'club-connection-events' ); ?></p>
 						<?php for ( $g = 1; $g < $max; $g++ ) : ?>
 							<div class="cce-tix-guest" data-guest="<?php echo (int) $g; ?>" hidden>
 								<label>
@@ -417,12 +524,13 @@ function cce_events_ticket_set_prices( $cart ) {
 	if ( is_admin() && ! wp_doing_ajax() ) {
 		return;
 	}
+	$user_id = get_current_user_id();
 	foreach ( $cart->get_cart() as $item ) {
 		if ( empty( $item['cce_event_id'] ) ) {
 			continue;
 		}
-		$price = cce_events_ticket_price( (int) $item['cce_event_id'] );
-		$item['data']->set_price( null === $price ? 0 : $price );
+		$mine = cce_events_ticket_price_for( (int) $item['cce_event_id'], $user_id );
+		$item['data']->set_price( null === $mine['price'] ? 0 : $mine['price'] );
 	}
 }
 add_action( 'woocommerce_before_calculate_totals', 'cce_events_ticket_set_prices', 20 );
@@ -466,15 +574,15 @@ function cce_events_ticket_check_cart() {
 add_action( 'woocommerce_check_cart_items', 'cce_events_ticket_check_cart' );
 
 /**
- * Event name on the cart line, in place of "TLC Event Ticket".
+ * Event name on the cart line, in place of "Event Ticket".
  *
  * @param int $occ_id Event Date ID.
- * @return string "Sip & Mingle, Tuesday, November 10, 2026"
+ * @return string "Harvest Party, Saturday, October 10, 2026"
  */
 function cce_events_ticket_label( $occ_id ) {
 	$d = cce_events_occurrence_data( $occ_id );
 	if ( ! $d ) {
-		return __( 'TLC event ticket', 'club-connection-events' );
+		return __( 'Event ticket', 'club-connection-events' );
 	}
 	$title = wp_specialchars_decode( html_entity_decode( $d['series_title'], ENT_QUOTES, 'UTF-8' ), ENT_QUOTES );
 	return $title . ', ' . cce_events_format_date( $d['date'] );
@@ -576,8 +684,13 @@ function cce_events_ticket_order_line( $line, $key, $values ) {
 		return;
 	}
 	$occ_id = (int) $values['cce_event_id'];
+	$mine   = cce_events_ticket_price_for( $occ_id, get_current_user_id() );
 	$line->set_name( cce_events_ticket_label( $occ_id ) );
 	$line->add_meta_data( '_cce_event_id', $occ_id, true );
+	$line->add_meta_data( '_cce_price_type', $mine['type'], true );
+	if ( 'club' === $mine['type'] ) {
+		$line->add_meta_data( __( 'Price', 'club-connection-events' ), __( 'Club member', 'club-connection-events' ), true );
+	}
 	if ( ! empty( $values['cce_guests'] ) ) {
 		$line->add_meta_data( '_cce_guests', wp_json_encode( $values['cce_guests'] ), true );
 		$line->add_meta_data( __( 'Guests', 'club-connection-events' ), cce_events_ticket_guest_names( $values['cce_guests'] ), true );
@@ -590,11 +703,51 @@ add_action( 'woocommerce_checkout_create_order_line_item', 'cce_events_ticket_or
  */
 function cce_events_ticket_product_redirect() {
 	if ( function_exists( 'is_product' ) && is_product() && cce_events_is_ticket_product( get_queried_object_id() ) ) {
-		wp_safe_redirect( home_url( '/events/' ), 301 );
+		wp_safe_redirect( cce_events_listing_url(), 301 );
 		exit;
 	}
 }
 add_action( 'template_redirect', 'cce_events_ticket_product_redirect' );
+
+/**
+ * Refuse ticket lines on the WooCommerce Store API (block cart and checkout).
+ *
+ * Ticket prices, guests and the event tag are set by the classic flow above,
+ * and only the classic checkout carries them onto the order. Both checks
+ * throw the Store API's own error, so the block shows a readable message.
+ */
+function cce_events_ticket_store_api_message() {
+	return __( 'Event tickets can only be bought from the event page. Please use the Get tickets button there.', 'club-connection-events' );
+}
+
+/**
+ * Store API add-to-cart: no ticket product.
+ *
+ * @param WC_Product $product Product being added.
+ */
+function cce_events_ticket_store_api_add( $product ) {
+	if ( $product instanceof WC_Product && cce_events_is_ticket_product( $product->get_id() ) && class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {
+		throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( 'cce_ticket_classic_only', esc_html( cce_events_ticket_store_api_message() ), 400 );
+	}
+}
+add_action( 'woocommerce_store_api_validate_add_to_cart', 'cce_events_ticket_store_api_add' );
+
+/**
+ * Store API checkout: no order with a ticket line.
+ *
+ * @param WC_Order $order Order being placed.
+ */
+function cce_events_ticket_store_api_checkout( $order ) {
+	if ( ! $order instanceof WC_Order || ! class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {
+		return;
+	}
+	foreach ( $order->get_items() as $line ) {
+		if ( $line instanceof WC_Order_Item_Product && cce_events_is_ticket_product( $line->get_product_id() ) ) {
+			throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( 'cce_ticket_classic_only', esc_html( cce_events_ticket_store_api_message() ), 400 );
+		}
+	}
+}
+add_action( 'woocommerce_store_api_checkout_update_order_from_request', 'cce_events_ticket_store_api_checkout' );
 
 /*
  * Orders.
@@ -666,7 +819,7 @@ function cce_events_ticket_record_order( $order_id ) {
 			}
 		}
 
-		// The buyer's party: herself plus every guest without a row of her own.
+		// The buyer's party: the buyer plus every guest without a row of their own.
 		$party = max( 1, $qty - count( $own_rows ) );
 		cce_events_ticket_write_row( $occ_id, $email, $name, $user, $party, $names, $order_id, $at, '' );
 
@@ -688,7 +841,7 @@ add_action( 'woocommerce_order_status_completed', 'cce_events_ticket_record_orde
 /**
  * Write or add to one attendance row for a ticket.
  *
- * A second order from the same person for the same date adds to her party
+ * A second order from the same person for the same date adds to the party
  * rather than replacing it.
  *
  * @param int    $occ_id   Event Date ID.
@@ -741,7 +894,7 @@ function cce_events_ticket_write_row( $occ_id, $email, $name, $user_id, $party, 
  * A cancelled or refunded order gives its tickets back.
  *
  * Rows that came only from this order come off the list; a person who has
- * already checked in stays, since she was there.
+ * already checked in stays, since they were there.
  *
  * @param int $order_id Order ID.
  */
@@ -765,52 +918,6 @@ function cce_events_ticket_release_order( $order_id ) {
 }
 add_action( 'woocommerce_order_status_cancelled', 'cce_events_ticket_release_order' );
 add_action( 'woocommerce_order_status_refunded', 'cce_events_ticket_release_order' );
-
-/*
- * RSVP list email.
- */
-
-/**
- * Ticket holders join the RSVP list for their date.
- *
- * @param array[] $list Form RSVPs: name, email, party, updates.
- * @param array   $d    Event Date data.
- * @return array[]
- */
-function cce_events_ticket_roster( $list, $d ) {
-	global $wpdb;
-	if ( 'paid' !== $d['admission'] ) {
-		return $list;
-	}
-	$table = cce_events_attendance_table();
-	$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE event_id = %d AND order_id > 0 AND rsvp_at IS NOT NULL", (int) $d['id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-	$by = array();
-	foreach ( $list as $r ) {
-		$by[ $r['email'] ? strtolower( $r['email'] ) : uniqid( 'r', true ) ] = $r;
-	}
-	foreach ( (array) $rows as $row ) {
-		$label = $row->name ? $row->name : $row->email;
-		if ( $row->guest_names ) {
-			$label .= ' (' . $row->guest_names . ')';
-		}
-		$by[ strtolower( $row->email ) ] = array(
-			'name'    => $label,
-			'email'   => $row->email,
-			'party'   => max( 1, (int) $row->party ),
-			'updates' => false,
-		);
-	}
-	$list = array_values( $by );
-	usort(
-		$list,
-		function ( $a, $b ) {
-			return strcasecmp( $a['name'], $b['name'] );
-		}
-	);
-	return $list;
-}
-add_filter( 'cce_events_roster_rsvps', 'cce_events_ticket_roster', 10, 2 );
 
 /**
  * The "Sold" box on the Event Date screen shows the live count.

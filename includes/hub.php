@@ -1,18 +1,15 @@
 <?php
 /**
- * The events hub: one page for every upcoming gathering.
+ * The events hub: one page for every upcoming event.
  *
  *   [cce_events_next count="4"]     "Next up": dates with a confirmed host, as
  *                                   clickable blocks that open the date page.
  *   [cce_events_coming months="3"]  "Coming up": everything else (save-the-dates),
- *                                   grouped by month, with series filters and a
+ *                                   grouped by month, with event filters and a
  *                                   "show more" button.
  *
- * Both leave out member-submitted community events, which live on the
- * Community Calendar. include="all" brings them back.
- *
  * The two never repeat an item: anything in Next up is left out of Coming up.
- * When a host is attached to a save-the-date, it moves up on its own.
+ * When a venue is attached to a save-the-date, it moves up on its own.
  * [cce_events_subscribe] supplies the calendar buttons.
  *
  * @package CCE_Events
@@ -32,7 +29,7 @@ function cce_events_register_hub_assets() {
 add_action( 'wp_enqueue_scripts', 'cce_events_register_hub_assets' );
 
 /**
- * Is this item confirmed: a series date with a host, or a TLC one-off?
+ * Is this item confirmed: scheduled, with a venue.
  *
  * @param array $d Item data.
  * @return bool
@@ -40,9 +37,6 @@ add_action( 'wp_enqueue_scripts', 'cce_events_register_hub_assets' );
 function cce_events_hub_is_confirmed( array $d ) {
 	if ( 'scheduled' !== $d['status'] ) {
 		return false;
-	}
-	if ( 'event' === $d['type'] ) {
-		return empty( $d['community'] );
 	}
 	return ! empty( $d['host'] );
 }
@@ -54,10 +48,10 @@ function cce_events_hub_is_confirmed( array $d ) {
  * @param int $count How many confirmed items go in Next up.
  * @return array{next: array[], coming: array[]}
  */
-function cce_events_hub_split( $count = 4, $include = 'tlc' ) {
+function cce_events_hub_split( $count = 4, $include = 'events' ) {
 	static $cache = array();
 	$count   = max( 1, absint( $count ) );
-	$include = 'all' === $include ? 'all' : 'tlc';
+	$include = 'all' === $include ? 'all' : 'events';
 	$key     = $count . '|' . $include;
 	if ( isset( $cache[ $key ] ) ) {
 		return $cache[ $key ];
@@ -65,8 +59,7 @@ function cce_events_hub_split( $count = 4, $include = 'tlc' ) {
 	$next   = array();
 	$coming = array();
 	foreach ( cce_events_upcoming() as $d ) {
-		// Member events live on the Community Calendar, not here.
-		if ( 'tlc' === $include && ! empty( $d['community'] ) ) {
+		if ( 'events' === $include && ! empty( $d['community'] ) ) {
 			continue;
 		}
 		if ( count( $next ) < $count && cce_events_hub_is_confirmed( $d ) ) {
@@ -121,7 +114,7 @@ function cce_events_next_shortcode( $atts = array() ) {
 	$atts  = shortcode_atts(
 		array(
 			'count'   => 4,
-			'include' => 'tlc',
+			'include' => 'events',
 			'empty'   => __( 'Hosts for our next gatherings are being confirmed. The dates below are ready to save.', 'club-connection-events' ),
 		),
 		$atts,
@@ -141,7 +134,7 @@ function cce_events_next_shortcode( $atts = array() ) {
 			<?php
 			$ts       = strtotime( $d['date'] . ' 12:00:00' );
 			$time     = cce_events_hub_time( $d['start'] );
-			$eyebrow  = $d['series_title'] ? $d['series_title'] : __( 'TLC event', 'club-connection-events' );
+			$eyebrow  = $d['series_title'] ? $d['series_title'] : __( 'Event', 'club-connection-events' );
 			$name     = $d['host'] ? $d['host']['name'] : ( $d['series_id'] ? '' : $d['title'] );
 			$where    = $d['host'] ? $d['host']['city'] : '';
 			$people   = $d['host'] && $d['host']['people'] ? cce_events_join_names( $d['host']['people'] ) : '';
@@ -195,7 +188,7 @@ function cce_events_coming_shortcode( $atts = array() ) {
 		array(
 			'count'   => 4,
 			'months'  => 3,
-			'include' => 'tlc',
+			'include' => 'events',
 		),
 		$atts,
 		'cce_events_coming'

@@ -4,19 +4,13 @@
  *
  *   [cce_events_list]       every upcoming date, soonest first
  *   [cce_events_rotator]    the next few as cards, for the homepage
- *   [cce_events_subscribe]  "Add TLC events to your calendar" links
- *   [cce_next_date]         the next date of one series, for its Divi page
- *
- * Both listings merge series occurrences (Sip & Mingle, Coffee & Convo) with
- * one-off `event` posts (member submissions, workshops), so everything lists
- * the same way. [cce_event_calendar] is untouched and still works.
+ *   [cce_events_subscribe]  "Add our events to your calendar" links
+ *   [cce_next_date]         the next date of one event, for its own page
  *
  * Shared attributes:
- *   series="sip-mingle,coffee-convo"  limit to these series (slugs)
- *   include="all|series|community"    "series" drops one-off events;
- *                                     "community" shows only one-off events
- *   limit="6"                         [cce_events_list] only; 0 = no limit
- *   count="4"                         [cce_events_rotator] only
+ *   series="harvest-party,library-tasting"  limit to these events (slugs)
+ *   limit="6"                               [cce_events_list] only; 0 = no limit
+ *   count="4"                               [cce_events_rotator] only
  *
  * @package CCE_Events
  */
@@ -51,7 +45,7 @@ function cce_events_has_ended( $date, $start, $end, $now ) {
 /**
  * Upcoming items, normalized and sorted soonest first.
  *
- * @param array $args Keys: include ('all' or 'series'), series (slugs), limit (0 for all).
+ * @param array $args Keys: series (slugs), limit (0 for all). include is accepted and ignored.
  * @return array[]
  */
 function cce_events_upcoming( array $args = array() ) {
@@ -67,7 +61,6 @@ function cce_events_upcoming( array $args = array() ) {
 	$now   = strtotime( current_time( 'Y-m-d H:i:s' ) );
 	$items = array();
 
-	// ---- Series occurrences. ------------------------------------------------
 	$meta_query = array(
 		'cce_date' => array(
 			'key'     => 'cce_occ_date',
@@ -94,7 +87,7 @@ function cce_events_upcoming( array $args = array() ) {
 		);
 	}
 
-	$occurrences = 'community' === $args['include'] ? array() : get_posts(
+	$occurrences = get_posts(
 		array(
 			'post_type'          => 'cce_event_date',
 			'post_status'        => 'publish',
@@ -111,45 +104,6 @@ function cce_events_upcoming( array $args = array() ) {
 		}
 	}
 
-	// ---- One-off events (not series). ---------------------------------------
-	if ( 'series' !== $args['include'] && ! $series_ids ) {
-		$events = get_posts(
-			array(
-				'post_type'          => 'cce_event',
-				'post_status'        => 'publish',
-				'posts_per_page'     => -1,
-				'fields'             => 'ids',
-				'ignore_custom_sort' => true,
-				'meta_query'         => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-					array(
-						'key'     => 'event_date',
-						'value'   => current_time( 'Y-m-d' ),
-						'compare' => '>=',
-						'type'    => 'DATE',
-					),
-					array(
-						'relation' => 'OR',
-						array(
-							'key'     => 'cce_is_series',
-							'compare' => 'NOT EXISTS',
-						),
-						array(
-							'key'     => 'cce_is_series',
-							'value'   => '1',
-							'compare' => '!=',
-						),
-					),
-				),
-			)
-		);
-		foreach ( $events as $event_id ) {
-			$item = cce_events_event_data( $event_id );
-			if ( $item && ! cce_events_has_ended( $item['date'], $item['start'], $item['end'], $now ) ) {
-				$items[] = $item;
-			}
-		}
-	}
-
 	usort(
 		$items,
 		function ( $a, $b ) {
@@ -161,49 +115,6 @@ function cce_events_upcoming( array $args = array() ) {
 
 	$limit = absint( $args['limit'] );
 	return $limit ? array_slice( $items, 0, $limit ) : $items;
-}
-
-/**
- * A one-off `event` post in the same shape as an occurrence.
- *
- * @param int $event_id Event ID.
- * @return array|null
- */
-function cce_events_event_data( $event_id ) {
-	$date = cce_events_normalize_date( cce_events_get( 'event_date', $event_id ) );
-	if ( ! $date ) {
-		return null;
-	}
-	$ticket = (string) cce_events_get( 'ticket_link', $event_id );
-	$desc   = (string) cce_events_get( 'event_description', $event_id );
-	if ( ! $desc ) {
-		$desc = (string) get_post_field( 'post_content', $event_id );
-	}
-
-	return array(
-		'type'          => 'event',
-		'id'            => absint( $event_id ),
-		'series_id'     => 0,
-		'series_title'  => '',
-		'series_url'    => '',
-		'title'         => get_post_field( 'post_title', $event_id ),
-		'url'           => $ticket ? $ticket : get_permalink( $event_id ),
-		'external'      => (bool) $ticket,
-		'date'          => $date,
-		'start'         => cce_events_normalize_time( cce_events_get( 'event_time', $event_id ) ),
-		'end'           => cce_events_normalize_time( cce_events_get( 'event_end_time', $event_id ) ),
-		'host'          => null,
-		'save_the_date' => false,
-		'venue_note'    => '',
-		'theme'         => '',
-		'details'       => '',
-		'summary'       => wp_trim_words( wp_strip_all_tags( $desc ), 28 ),
-		'status'        => 'scheduled',
-		'admission'     => 'free',
-		'ticket_url'    => '',
-		'image_id'      => (int) get_post_thumbnail_id( $event_id ),
-		'community'     => (bool) get_post_meta( $event_id, 'cce_edit_key', true ),
-	);
 }
 
 /**
@@ -296,9 +207,6 @@ function cce_events_render_item( array $d, $layout ) {
 			<?php if ( 'row' === $layout && $d['summary'] ) : ?>
 				<p class="cce-ev-summary"><?php echo esc_html( $d['summary'] ); ?></p>
 			<?php endif; ?>
-			<?php if ( $d['community'] ) : ?>
-				<p class="cce-ev-tag"><?php esc_html_e( 'Community event', 'club-connection-events' ); ?></p>
-			<?php endif; ?>
 		</div>
 	</article>
 	<?php
@@ -371,7 +279,7 @@ function cce_events_rotator_shortcode( $atts = array() ) {
 	wp_enqueue_style( 'cce-events-listing' );
 	ob_start();
 	?>
-	<div class="cce-evrot" role="region" aria-label="<?php esc_attr_e( 'Upcoming TLC events', 'club-connection-events' ); ?>" tabindex="0">
+	<div class="cce-evrot" role="region" aria-label="<?php esc_attr_e( 'Upcoming events', 'club-connection-events' ); ?>" tabindex="0">
 		<?php
 		foreach ( $items as $item ) {
 			echo cce_events_render_item( $item, 'card' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside.

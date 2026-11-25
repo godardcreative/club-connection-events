@@ -1,4 +1,4 @@
-/* TLC Events hub: series filters and "Show more dates". Without this file every date shows. */
+/* Club Connection Events hub: series filters and "Show more dates". Without this file every date shows. */
 ( function () {
 	document.querySelectorAll( '[data-cce-hub]' ).forEach( function ( hub ) {
 		var limit = parseInt( hub.getAttribute( 'data-months' ), 10 ) || 0;

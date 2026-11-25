@@ -4,7 +4,7 @@
     "fields": [
         {
             "key": "field_cce_occ_series",
-            "label": "Series",
+            "label": "Event",
             "name": "cce_occ_series",
             "aria-label": "",
             "type": "post_object",
@@ -51,7 +51,7 @@
             "name": "cce_occ_start",
             "aria-label": "",
             "type": "time_picker",
-            "instructions": "Leave blank to use the series time.",
+            "instructions": "Leave blank to use the event's usual time.",
             "required": false,
             "conditional_logic": false,
             "wrapper": {
@@ -68,7 +68,7 @@
             "name": "cce_occ_end",
             "aria-label": "",
             "type": "time_picker",
-            "instructions": "Leave blank to use the series time.",
+            "instructions": "Leave blank to use the event's usual time.",
             "required": false,
             "conditional_logic": false,
             "wrapper": {
@@ -81,11 +81,11 @@
         },
         {
             "key": "field_cce_occ_host",
-            "label": "Host",
+            "label": "Venue",
             "name": "cce_occ_host",
             "aria-label": "",
             "type": "post_object",
-            "instructions": "Leave blank until the host confirms. The date shows as a save-the-date until then.",
+            "instructions": "Leave blank until the venue is set. The date shows as a save-the-date until then.",
             "required": false,
             "conditional_logic": false,
             "wrapper": {
@@ -117,7 +117,7 @@
                 "class": "",
                 "id": ""
             },
-            "placeholder": "Holiday edition, white elephant",
+            "placeholder": "Library vertical, winemaker dinner",
             "default_value": "",
             "maxlength": "",
             "prepend": "",
@@ -137,7 +137,7 @@
                 "class": "",
                 "id": ""
             },
-            "placeholder": "On the back patio",
+            "placeholder": "In the barrel room",
             "default_value": "",
             "maxlength": "",
             "prepend": "",
@@ -149,7 +149,7 @@
             "name": "cce_occ_details",
             "aria-label": "",
             "type": "wysiwyg",
-            "instructions": "Only what differs from the series page.",
+            "instructions": "Only what differs from the event page.",
             "required": false,
             "conditional_logic": false,
             "wrapper": {
@@ -198,7 +198,7 @@
             "name": "cce_occ_admission",
             "aria-label": "",
             "type": "select",
-            "instructions": "Paid dates sell tickets on this page. Free dates use the RSVP form.",
+            "instructions": "Paid dates sell tickets on this page. Free dates take RSVPs when the event has them turned on.",
             "required": false,
             "conditional_logic": false,
             "wrapper": {
@@ -226,7 +226,7 @@
             "name": "cce_occ_ticket_price",
             "aria-label": "",
             "type": "number",
-            "instructions": "Leave blank to use the series price.",
+            "instructions": "General price. Leave blank to use the event's price.",
             "required": false,
             "conditional_logic": [
                 [
@@ -246,7 +246,38 @@
             "min": 0,
             "max": "",
             "allow_in_bindings": 0,
-            "placeholder": "25",
+            "placeholder": "45",
+            "step": "0.01",
+            "prepend": "$",
+            "append": ""
+        },
+        {
+            "key": "field_cce_occ_club_price",
+            "label": "Club price",
+            "name": "cce_occ_club_price",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "What active club members pay. Leave blank to use the event's club price.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_cce_occ_admission",
+                        "operator": "==",
+                        "value": "paid"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": 25,
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": 0,
+            "max": "",
+            "allow_in_bindings": 0,
+            "placeholder": "35",
             "step": "0.01",
             "prepend": "$",
             "append": ""
@@ -314,7 +345,7 @@
             "name": "cce_occ_ticket_includes",
             "aria-label": "",
             "type": "text",
-            "instructions": "One short line shown with the price, like: Includes a glass of wine or a beverage.",
+            "instructions": "One short line shown with the price, like: Includes five pours and a cheese plate.",
             "required": false,
             "conditional_logic": [
                 [
@@ -333,7 +364,7 @@
             "default_value": "",
             "maxlength": 120,
             "allow_in_bindings": 0,
-            "placeholder": "Includes a glass of wine or a beverage",
+            "placeholder": "Includes five pours and a cheese plate",
             "prepend": "",
             "append": ""
         },
@@ -379,7 +410,7 @@
     "instruction_placement": "label",
     "hide_on_screen": [],
     "active": true,
-    "description": "Registered by the TLC Events plugin (acf-json).",
+    "description": "Registered by the Club Connection Events plugin (acf-json).",
     "show_in_rest": false,
     "display_title": "",
     "allow_ai_access": false,

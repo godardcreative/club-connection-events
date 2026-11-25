@@ -1,4 +1,4 @@
-/* TLC Events: "Copy link" on Event Date pages. */
+/* Club Connection Events: "Copy link" on Event Date pages. */
 document.addEventListener( 'click', function ( event ) {
 	var button = event.target.closest( '[data-cce-copy]' );
 	if ( ! button || ! navigator.clipboard ) {

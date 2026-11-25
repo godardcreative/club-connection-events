@@ -1,30 +1,38 @@
 <?php
 /**
- * Community Calendar — the `event` custom post type.
+ * The Event post type.
  *
- * CRITICAL: the rewrite slug stays 'event' so existing permalinks remain
- * /event/{slug}/ exactly as on the live site. Rank Math sitemaps and the
- * Redirection plugin are keyed to these URLs — do not change the slug.
+ * An Event is the thing people come to: "Harvest Party", "Library Tasting",
+ * "Spring Release Pickup Party". It holds the description, the usual time,
+ * venue and price. Each time it happens is an Event Date (cce_event_date),
+ * which is what people RSVP to or buy tickets for. A one-time event is an
+ * Event with a single date.
  *
- * Carried over verbatim from cce-child/functions.php.
+ * The public slug is "event" by default. Change it with the
+ * cce_events_event_slug filter before the first flush, or re-save permalinks.
+ *
+ * @package CCE_Events
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Register the Event post type. It also hosts the plugin's admin menu.
+ */
 function cce_register_event_cpt() {
 	$labels = array(
-		'name'          => 'Events',
-		'singular_name' => 'Event',
-		'menu_name'     => 'Events',
-		'add_new_item'  => 'Add New Event',
-		'edit_item'     => 'Edit Event',
-		'new_item'      => 'New Event',
-		'view_item'     => 'View Event',
-		'search_items'  => 'Search Events',
-		'not_found'     => 'No events found',
-		'all_items'     => 'All Events',
+		'name'          => __( 'Events', 'club-connection-events' ),
+		'singular_name' => __( 'Event', 'club-connection-events' ),
+		'menu_name'     => __( 'Events', 'club-connection-events' ),
+		'add_new_item'  => __( 'Add New Event', 'club-connection-events' ),
+		'edit_item'     => __( 'Edit Event', 'club-connection-events' ),
+		'new_item'      => __( 'New Event', 'club-connection-events' ),
+		'view_item'     => __( 'View Event', 'club-connection-events' ),
+		'search_items'  => __( 'Search Events', 'club-connection-events' ),
+		'not_found'     => __( 'No events found', 'club-connection-events' ),
+		'all_items'     => __( 'All Events', 'club-connection-events' ),
 	);
 
 	$args = array(
@@ -34,7 +42,7 @@ function cce_register_event_cpt() {
 		'show_in_rest'    => true,
 		'supports'        => array( 'title', 'editor', 'thumbnail' ),
 		'menu_icon'       => 'dashicons-calendar-alt',
-		'rewrite'         => array( 'slug' => 'event' ),
+		'rewrite'         => array( 'slug' => (string) apply_filters( 'cce_events_event_slug', 'event' ) ),
 		'capability_type' => 'post',
 	);
 

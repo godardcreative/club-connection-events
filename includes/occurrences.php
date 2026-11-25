@@ -1,18 +1,19 @@
 <?php
 /**
- * Occurrences — one dated gathering of a series.
+ * Event Dates: one dated time an Event happens.
  *
- * A series is an existing `event` post with "This is a recurring series"
- * ticked (Sip & Mingle, Coffee & Convo). Each occurrence belongs to one series
- * and lives at /event/{series-slug}/{Y-m-d}/, under the series page, so the
- * series keeps its SEO weight and every date gets a page a host can share.
+ * Internally an Event is still called a "series" and an Event Date an
+ * "occurrence", the names the code was written with. Each Event Date belongs
+ * to one Event and lives at /event/{event-slug}/{Y-m-d}/, under the Event's
+ * page, so the Event keeps its search weight and every date gets a page to
+ * share.
  *
- * Host and details are optional. With only a date, an occurrence reads as a
- * save-the-date ("Location announced soon"); add a host and it becomes a full
+ * Venue and details are optional. With only a date, an Event Date reads as a
+ * save-the-date ("Location announced soon"); add a venue and it becomes a full
  * listing. Nobody sets that state by hand.
  *
- * Times and host fall back to the series defaults at render time, so a blank
- * field on an occurrence means "same as usual".
+ * Times, venue and prices fall back to the Event's at render time, so a blank
+ * field on an Event Date means "same as usual".
  *
  * @package CCE_Events
  */
@@ -20,8 +21,6 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
-
-require_once __DIR__ . '/occurrence-page.php';
 
 /**
  * Register the cce_event_date post type, filed under the Events menu.
@@ -60,11 +59,11 @@ function cce_events_register_occurrence_cpt() {
 		)
 	);
 
-	// One rule per series with a linked page: /events/sip-mingle/2026-10-13/.
+	// One rule per Event with a linked page: /events/harvest-party/2026-10-13/.
 	// Paths come from an option refreshed when a series or page is saved, so
 	// normal page loads run no extra query.
 	foreach ( (array) get_option( 'cce_events_series_paths', array() ) as $key => $path ) {
-		if ( 0 === strpos( $path, 'event/' ) ) {
+		if ( 0 === strpos( $path, cce_events_event_slug() . '/' ) ) {
 			continue; // Covered by the general rule below.
 		}
 		add_rewrite_rule(
@@ -74,9 +73,9 @@ function cce_events_register_occurrence_cpt() {
 		);
 	}
 
-	// Fallback for a series with no linked page: /event/{slug}/{date}/.
+	// Fallback for an Event with no linked page: /event/{slug}/{date}/.
 	add_rewrite_rule(
-		'^event/([^/]+)/([0-9]{4}-[0-9]{2}-[0-9]{2})/?$',
+		'^' . preg_quote( cce_events_event_slug(), '#' ) . '/([^/]+)/([0-9]{4}-[0-9]{2}-[0-9]{2})/?$',
 		'index.php?post_type=cce_event_date&name=$matches[1]-$matches[2]',
 		'top'
 	);
@@ -124,6 +123,18 @@ function cce_events_maybe_refresh_after_series_save( $post_id ) {
 add_action( 'acf/save_post', 'cce_events_maybe_refresh_after_series_save', 30 );
 
 /**
+ * Refresh paths when an Event is saved without ACF too (block editor, REST).
+ *
+ * @param int $post_id Post ID.
+ */
+function cce_events_refresh_on_event_save( $post_id ) {
+	if ( ! wp_is_post_revision( $post_id ) && ! wp_is_post_autosave( $post_id ) ) {
+		cce_events_refresh_series_paths();
+	}
+}
+add_action( 'save_post_cce_event', 'cce_events_refresh_on_event_save', 30 );
+
+/**
  * Refresh paths when a page linked to a series changes its slug or parent.
  *
  * @param int     $post_id Post ID.
@@ -141,9 +152,8 @@ function cce_events_maybe_refresh_after_page_save( $post_id, $after, $before ) {
 add_action( 'post_updated', 'cce_events_maybe_refresh_after_page_save', 10, 3 );
 
 /**
- * A series with a linked page sends its old /event/ address to that page (301),
- * so the page keeps its rank and the duplicate disappears. Series without a
- * linked page, and every one-off event, are untouched.
+ * An Event with a linked page sends its own /event/ address to that page
+ * (301), so the page keeps its rank and the duplicate disappears.
  */
 function cce_events_series_redirect() {
 	if ( ! is_singular( 'cce_event' ) ) {
@@ -163,7 +173,7 @@ add_action( 'template_redirect', 'cce_events_series_redirect' );
 
 /**
  * One address per date: a date reached through the /event/ fallback after its
- * series gained a page forwards (301) to the address under that page.
+ * Event gained a page forwards (301) to the address under that page.
  */
 function cce_events_occurrence_canonical_redirect() {
 	if ( ! is_singular( 'cce_event_date' ) ) {
@@ -181,7 +191,7 @@ add_action( 'template_redirect', 'cce_events_occurrence_canonical_redirect' );
 add_action( 'init', 'cce_events_register_occurrence_cpt' );
 
 /**
- * /event/sip-mingle/2026-11-10/
+ * /event/harvest-party/2026-10-10/
  *
  * @param string  $url  Default link.
  * @param WP_Post $post Post.
@@ -202,7 +212,7 @@ add_filter( 'post_type_link', 'cce_events_occurrence_permalink', 10, 2 );
 
 /**
  * After ACF saves, set the title and slug from series + date so nobody types them.
- * Title: "Sip & Mingle, Nov 10, 2026". Slug: "sip-mingle-2026-11-10".
+ * Title: "Harvest Party, Oct 10, 2026". Slug: "harvest-party-2026-10-10".
  *
  * @param int|string $post_id Post being saved.
  */
@@ -256,7 +266,7 @@ function cce_events_slug_clash_notice() {
 	delete_transient( $key );
 	echo '<div class="notice notice-warning"><p>';
 	/* translators: %s: occurrence title. */
-	echo esc_html( sprintf( __( '%s already exists for this series. This copy got a different web address. Delete one so people land on the right page.', 'club-connection-events' ), $title ) );
+	echo esc_html( sprintf( __( '%s already exists for this event. This copy got a different web address. Delete one so people land on the right page.', 'club-connection-events' ), $title ) );
 	echo '</p></div>';
 }
 add_action( 'admin_notices', 'cce_events_slug_clash_notice' );
@@ -362,8 +372,8 @@ function cce_events_occurrence_columns( $columns ) {
 		'cb'         => $columns['cb'],
 		'title'      => __( 'Event date', 'club-connection-events' ),
 		'cce_date'   => __( 'Date', 'club-connection-events' ),
-		'cce_series' => __( 'Series', 'club-connection-events' ),
-		'cce_host'   => __( 'Host', 'club-connection-events' ),
+		'cce_series' => __( 'Event', 'club-connection-events' ),
+		'cce_host'   => __( 'Venue', 'club-connection-events' ),
 		'cce_status' => __( 'Status', 'club-connection-events' ),
 	);
 }
@@ -379,7 +389,7 @@ function cce_events_occurrence_column_content( $column, $post_id ) {
 	$data = cce_events_occurrence_data( $post_id );
 	if ( ! $data ) {
 		if ( 'cce_date' === $column ) {
-			esc_html_e( 'Needs a series and a date', 'club-connection-events' );
+			esc_html_e( 'Needs an event and a date', 'club-connection-events' );
 		}
 		return;
 	}
@@ -423,7 +433,7 @@ function cce_events_occurrence_admin_order( $query ) {
 	}
 	$orderby = $query->get( 'orderby' );
 	if ( ! $orderby || 'cce_date' === $orderby ) {
-		$query->set( 'ignore_custom_sort', true ); // Post Types Order is active on this site.
+		$query->set( 'ignore_custom_sort', true ); // Keeps Post Types Order, if active, from reordering.
 		$query->set( 'meta_key', 'cce_occ_date' ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 		$query->set( 'orderby', 'meta_value' );
 		if ( ! $query->get( 'order' ) || ! $orderby ) {
@@ -434,7 +444,7 @@ function cce_events_occurrence_admin_order( $query ) {
 add_action( 'pre_get_posts', 'cce_events_occurrence_admin_order' );
 
 /**
- * The occurrence page body. Divi renders the title; this fills the content.
+ * The Event Date page body. The theme renders the title; this fills the content.
  *
  * @param string $content Post content.
  * @return string
@@ -466,7 +476,7 @@ function cce_events_render_occurrence_page( array $d, $show_series_link = true )
 	<div class="cce-occ">
 		<?php if ( 'scheduled' !== $d['status'] ) : ?>
 			<p class="cce-occ-status cce-occ-status--<?php echo esc_attr( $d['status'] ); ?>">
-				<?php echo 'cancelled' === $d['status'] ? esc_html__( 'This gathering is cancelled.', 'club-connection-events' ) : esc_html__( 'This gathering is postponed. A new date is coming.', 'club-connection-events' ); ?>
+				<?php echo 'cancelled' === $d['status'] ? esc_html__( 'This event is cancelled.', 'club-connection-events' ) : esc_html__( 'This event is postponed. A new date is coming.', 'club-connection-events' ); ?>
 			</p>
 		<?php endif; ?>
 
@@ -581,15 +591,17 @@ function cce_events_occurrence_schema() {
 		$description = $d['theme'];
 	}
 	if ( '' === $description ) {
+		$description = cce_events_schema_text( (string) get_post_field( 'post_content', $d['series_id'] ) );
+	}
+	if ( '' === $description ) {
 		$description = $d['host']
-			/* translators: 1: series name, 2: venue, 3: city. */
-			? sprintf( __( '%1$s at %2$s, %3$s: a gathering of women founders and business owners in Sonoma County.', 'club-connection-events' ), $d['series_title'], $d['host']['name'], $d['host']['city'] )
-			/* translators: %s: series name. */
-			: sprintf( __( '%s: a gathering of women founders and business owners in Sonoma County.', 'club-connection-events' ), $d['series_title'] );
+			/* translators: 1: event name, 2: venue, 3: city. */
+			? trim( sprintf( __( '%1$s at %2$s, %3$s', 'club-connection-events' ), $d['series_title'], $d['host']['name'], $d['host']['city'] ), ', ' )
+			: $d['series_title'];
 	}
 	$schema['description'] = html_entity_decode( $description, ENT_QUOTES, 'UTF-8' );
 
-	// Performer: the host people when named, otherwise the collective itself.
+	// Performer: the host people when named, otherwise the site itself.
 	$performers = array();
 	if ( $d['host'] && ! empty( $d['host']['people'] ) ) {
 		foreach ( $d['host']['people'] as $person ) {
@@ -601,12 +613,12 @@ function cce_events_occurrence_schema() {
 	}
 	$schema['performer'] = $performers ? $performers : cce_events_schema_organization();
 
-	// Offer: free RSVP, or the ticket price.
+	// Offer: free RSVP, or the general ticket price.
 	$tix   = function_exists( 'cce_events_ticket_state' ) ? cce_events_ticket_state( $d ) : 'none';
 	$offer = array(
 		'@type'         => 'Offer',
 		'url'           => 'external' === $tix && $d['ticket_url'] ? $d['ticket_url'] : $d['url'],
-		'priceCurrency' => 'USD',
+		'priceCurrency' => function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD',
 		'availability'  => 'sold_out' === $tix ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
 		'validFrom'     => get_post_time( 'c', false, $d['id'] ),
 	);
@@ -632,10 +644,12 @@ function cce_events_occurrence_schema() {
 				'@type'           => 'PostalAddress',
 				'streetAddress'   => $d['host']['address'],
 				'addressLocality' => $d['host']['city'],
-				'addressRegion'   => 'CA',
-				'addressCountry'  => 'US',
 			),
 		);
+		if ( function_exists( 'WC' ) && WC()->countries ) {
+			$schema['location']['address']['addressRegion']  = WC()->countries->get_base_state();
+			$schema['location']['address']['addressCountry'] = WC()->countries->get_base_country();
+		}
 	}
 	if ( $d['image_id'] ) {
 		$img = wp_get_attachment_image_url( $d['image_id'], 'large' );

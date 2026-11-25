@@ -1,6 +1,6 @@
 <?php
 /**
- * Venue pages: one public page per host at /venues/{slug}/.
+ * Venue pages: one public page per venue at /venues/{slug}/.
  *
  * Everything fills in from the Host record (photo, blurb, people, address,
  * links, access notes) and from the Event Dates that use it: upcoming dates
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return string
  */
 function cce_events_venue_template( $template ) {
-	if ( is_singular( 'cce_host' ) ) {
+	if ( is_singular( 'cce_host' ) && ! cce_events_is_block_theme() ) {
 		$file = CCE_EVENTS_PATH . 'templates/single-cce_host.php';
 		if ( file_exists( $file ) ) {
 			return $file;
@@ -29,6 +29,30 @@ function cce_events_venue_template( $template ) {
 	return $template;
 }
 add_filter( 'template_include', 'cce_events_venue_template', 99 );
+
+/**
+ * Is the active theme a block theme? Those have no header.php for the venue
+ * template to call, so the venue markup goes into the post content instead.
+ *
+ * @return bool
+ */
+function cce_events_is_block_theme() {
+	return function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
+}
+
+/**
+ * Block themes: render the venue page as the post content.
+ *
+ * @param string $content Content.
+ * @return string
+ */
+function cce_events_venue_content( $content ) {
+	if ( ! cce_events_is_block_theme() || ! is_singular( 'cce_host' ) || ! in_the_loop() || ! is_main_query() ) {
+		return $content;
+	}
+	return cce_events_render_venue_page( get_the_ID() );
+}
+add_filter( 'the_content', 'cce_events_venue_content' );
 
 /**
  * Full-width layout and the stylesheet on venue pages.
@@ -103,12 +127,12 @@ function cce_events_render_venue_page( $host_id ) {
 	$upcoming = cce_events_venue_dates( $host_id, false );
 	$past     = cce_events_venue_dates( $host_id, true );
 	$insta    = $host['instagram'] ? 'https://www.instagram.com/' . rawurlencode( $host['instagram'] ) . '/' : '';
-	$kicker   = $host['city'] ? sprintf( /* translators: %s: city. */ __( 'TLC host · %s', 'club-connection-events' ), $host['city'] ) : __( 'TLC host', 'club-connection-events' );
+	$kicker   = $host['city'] ? sprintf( /* translators: %s: city. */ __( 'Venue · %s', 'club-connection-events' ), $host['city'] ) : __( 'Venue', 'club-connection-events' );
 
 	ob_start();
 	?>
 	<div class="cce-venue">
-		<p class="cce-venue-crumbs"><a href="<?php echo esc_url( home_url( '/events/' ) ); ?>"><?php esc_html_e( 'Events', 'club-connection-events' ); ?></a> / <?php echo esc_html( $host['name'] ); ?></p>
+		<p class="cce-venue-crumbs"><a href="<?php echo esc_url( cce_events_listing_url() ); ?>"><?php esc_html_e( 'Events', 'club-connection-events' ); ?></a> / <?php echo esc_html( $host['name'] ); ?></p>
 
 		<section class="cce-venue-hero<?php echo $host['image_id'] ? '' : ' cce-venue-hero--text'; ?>">
 			<?php if ( $host['image_id'] ) : ?>
@@ -146,7 +170,7 @@ function cce_events_render_venue_page( $host_id ) {
 
 		<section class="cce-venue-body">
 			<div class="cce-venue-main">
-				<h2 class="cce-venue-h2"><?php esc_html_e( 'Gather here with TLC', 'club-connection-events' ); ?></h2>
+				<h2 class="cce-venue-h2"><?php esc_html_e( 'Coming up here', 'club-connection-events' ); ?></h2>
 				<?php if ( $upcoming ) : ?>
 					<ul class="cce-hub-rows cce-venue-rows">
 						<?php foreach ( $upcoming as $d ) : ?>
@@ -172,18 +196,18 @@ function cce_events_render_venue_page( $host_id ) {
 									<?php if ( 'scheduled' !== $d['status'] ) : ?>
 										<span class="cce-hub-tag cce-hub-tag--status"><?php echo 'cancelled' === $d['status'] ? esc_html__( 'Cancelled', 'club-connection-events' ) : esc_html__( 'Postponed', 'club-connection-events' ); ?></span>
 									<?php else : ?>
-										<span class="cce-venue-rsvp"><?php esc_html_e( 'RSVP', 'club-connection-events' ); ?> &rarr;</span>
+										<span class="cce-venue-rsvp"><?php echo 'paid' === $d['admission'] ? esc_html__( 'Tickets', 'club-connection-events' ) : esc_html__( 'Details', 'club-connection-events' ); ?> &rarr;</span>
 									<?php endif; ?>
 								</a>
 							</li>
 						<?php endforeach; ?>
 					</ul>
 				<?php else : ?>
-					<p class="cce-venue-empty"><?php esc_html_e( 'No TLC dates on the calendar here right now.', 'club-connection-events' ); ?> <a href="<?php echo esc_url( home_url( '/events/' ) ); ?>"><?php esc_html_e( 'See all upcoming events', 'club-connection-events' ); ?></a></p>
+					<p class="cce-venue-empty"><?php esc_html_e( 'No dates on the calendar here right now.', 'club-connection-events' ); ?> <a href="<?php echo esc_url( cce_events_listing_url() ); ?>"><?php esc_html_e( 'See all upcoming events', 'club-connection-events' ); ?></a></p>
 				<?php endif; ?>
 
 				<?php if ( $past ) : ?>
-					<h3 class="cce-venue-h3"><?php esc_html_e( 'Past gatherings here', 'club-connection-events' ); ?></h3>
+					<h3 class="cce-venue-h3"><?php esc_html_e( 'Past events here', 'club-connection-events' ); ?></h3>
 					<ul class="cce-venue-past">
 						<?php foreach ( $past as $d ) : ?>
 							<li><span><?php echo esc_html( $d['series_title'] . ( $d['theme'] ? ' · ' . $d['theme'] : '' ) ); ?></span> <span class="cce-venue-past-date"><?php echo esc_html( date_i18n( 'F j, Y', strtotime( $d['date'] . ' 12:00:00' ) ) ); ?></span></li>
@@ -219,13 +243,6 @@ function cce_events_render_venue_page( $host_id ) {
 			<?php endif; ?>
 		</section>
 
-		<section class="cce-venue-cta">
-			<div>
-				<h2><?php esc_html_e( 'Could your space host one?', 'club-connection-events' ); ?></h2>
-				<p><?php esc_html_e( 'A café or shop suits a Friday-morning Coffee & Convo. A tasting room, gallery, or storefront suits an evening Sip & Mingle.', 'club-connection-events' ); ?></p>
-			</div>
-			<a class="cce-venue-cta-btn" href="<?php echo esc_url( home_url( '/events/#host' ) ); ?>"><?php esc_html_e( 'Tell us about your space', 'club-connection-events' ); ?></a>
-		</section>
 	</div>
 	<?php
 	return ob_get_clean();

@@ -1,44 +1,16 @@
 {
     "key": "group_cce_series",
-    "title": "Recurring series",
+    "title": "Event details",
     "fields": [
         {
-            "key": "field_cce_is_series",
-            "label": "This is a recurring series",
-            "name": "cce_is_series",
-            "aria-label": "",
-            "type": "true_false",
-            "instructions": "Turn on for Sip & Mingle, Coffee & Convo, and anything else that repeats. Its dates are added under Events > Event Dates.",
-            "required": false,
-            "conditional_logic": false,
-            "wrapper": {
-                "width": "",
-                "class": "",
-                "id": ""
-            },
-            "ui": 1,
-            "default_value": 0,
-            "message": "",
-            "ui_on_text": "",
-            "ui_off_text": ""
-        },
-        {
             "key": "field_cce_series_page",
-            "label": "Series page",
+            "label": "Event page",
             "name": "cce_series_page",
             "aria-label": "",
             "type": "post_object",
-            "instructions": "The page people visit for this series, e.g. Events > Sip & Mingle. Dates then live under that page, and this event's own address forwards to it.",
+            "instructions": "Optional. A page people visit for this event. Its dates then live under that page, and this event's own address forwards to it.",
             "required": false,
-            "conditional_logic": [
-                [
-                    {
-                        "field": "field_cce_is_series",
-                        "operator": "==",
-                        "value": "1"
-                    }
-                ]
-            ],
+            "conditional_logic": false,
             "wrapper": {
                 "width": "",
                 "class": "",
@@ -62,15 +34,7 @@
             "type": "textarea",
             "instructions": "One or two sentences shown on event cards.",
             "required": false,
-            "conditional_logic": [
-                [
-                    {
-                        "field": "field_cce_is_series",
-                        "operator": "==",
-                        "value": "1"
-                    }
-                ]
-            ],
+            "conditional_logic": false,
             "wrapper": {
                 "width": "",
                 "class": "",
@@ -84,61 +48,43 @@
         },
         {
             "key": "field_cce_series_schedule_note",
-            "label": "Run of the evening",
+            "label": "Run of the event",
             "name": "cce_series_schedule_note",
             "aria-label": "",
             "type": "text",
             "instructions": "Shown under the time on each date page.",
             "required": false,
-            "conditional_logic": [
-                [
-                    {
-                        "field": "field_cce_is_series",
-                        "operator": "==",
-                        "value": "1"
-                    }
-                ]
-            ],
+            "conditional_logic": false,
             "wrapper": {
                 "width": "",
                 "class": "",
                 "id": ""
             },
-            "placeholder": "Introductions at 6:15",
+            "placeholder": "Pours begin at 6:30",
             "default_value": "",
             "maxlength": "",
             "prepend": "",
             "append": ""
         },
         {
-            "key": "field_cce_series_rsvp_form",
-            "label": "RSVP form ID",
-            "name": "cce_series_rsvp_form",
+            "key": "field_cce_series_rsvp",
+            "label": "Take RSVPs",
+            "name": "cce_series_rsvp",
             "aria-label": "",
-            "type": "number",
-            "instructions": "The Fluent Forms form shown on each date page (Sip & Mingle is 4, Coffee & Convo is 5). Leave blank for no form.",
+            "type": "true_false",
+            "instructions": "On free dates, show an RSVP form so you know how many to expect. Turn off for walk-in events.",
             "required": false,
-            "conditional_logic": [
-                [
-                    {
-                        "field": "field_cce_is_series",
-                        "operator": "==",
-                        "value": "1"
-                    }
-                ]
-            ],
+            "conditional_logic": false,
             "wrapper": {
                 "width": "",
                 "class": "",
                 "id": ""
             },
-            "min": 1,
-            "default_value": "",
-            "max": "",
-            "step": "",
-            "placeholder": "",
-            "prepend": "",
-            "append": ""
+            "ui": 1,
+            "default_value": 1,
+            "message": "",
+            "ui_on_text": "",
+            "ui_off_text": ""
         },
         {
             "key": "field_cce_series_cadence",
@@ -146,23 +92,15 @@
             "name": "cce_series_cadence",
             "aria-label": "",
             "type": "text",
-            "instructions": "Describes the rhythm only. Real dates come from Event Dates.",
+            "instructions": "Describes the rhythm only, like \"Every release weekend\". Real dates come from Event Dates. Leave blank for a one-time event.",
             "required": false,
-            "conditional_logic": [
-                [
-                    {
-                        "field": "field_cce_is_series",
-                        "operator": "==",
-                        "value": "1"
-                    }
-                ]
-            ],
+            "conditional_logic": false,
             "wrapper": {
                 "width": "",
                 "class": "",
                 "id": ""
             },
-            "placeholder": "Monthly, rotating venues",
+            "placeholder": "Every release weekend",
             "default_value": "",
             "maxlength": "",
             "prepend": "",
@@ -176,15 +114,7 @@
             "type": "time_picker",
             "instructions": "",
             "required": false,
-            "conditional_logic": [
-                [
-                    {
-                        "field": "field_cce_is_series",
-                        "operator": "==",
-                        "value": "1"
-                    }
-                ]
-            ],
+            "conditional_logic": false,
             "wrapper": {
                 "width": "",
                 "class": "",
@@ -201,15 +131,7 @@
             "type": "time_picker",
             "instructions": "",
             "required": false,
-            "conditional_logic": [
-                [
-                    {
-                        "field": "field_cce_is_series",
-                        "operator": "==",
-                        "value": "1"
-                    }
-                ]
-            ],
+            "conditional_logic": false,
             "wrapper": {
                 "width": "",
                 "class": "",
@@ -220,21 +142,13 @@
         },
         {
             "key": "field_cce_series_host",
-            "label": "Usual host",
+            "label": "Usual venue",
             "name": "cce_series_host",
             "aria-label": "",
             "type": "post_object",
-            "instructions": "Leave blank when the location rotates.",
+            "instructions": "Leave blank when the location changes.",
             "required": false,
-            "conditional_logic": [
-                [
-                    {
-                        "field": "field_cce_is_series",
-                        "operator": "==",
-                        "value": "1"
-                    }
-                ]
-            ],
+            "conditional_logic": false,
             "wrapper": {
                 "width": "",
                 "class": "",
@@ -252,21 +166,13 @@
         },
         {
             "key": "field_cce_series_ticket_price",
-            "label": "Default ticket price",
+            "label": "Ticket price",
             "name": "cce_series_ticket_price",
             "aria-label": "",
             "type": "number",
-            "instructions": "Used when a dated event in this series is set to Paid ticket and has no price of its own.",
+            "instructions": "General price, used when a date is set to Paid ticket and has no price of its own.",
             "required": false,
-            "conditional_logic": [
-                [
-                    {
-                        "field": "field_cce_is_series",
-                        "operator": "==",
-                        "value": "1"
-                    }
-                ]
-            ],
+            "conditional_logic": false,
             "wrapper": {
                 "width": "",
                 "class": "",
@@ -276,7 +182,30 @@
             "min": 0,
             "max": "",
             "allow_in_bindings": 0,
-            "placeholder": "25",
+            "placeholder": "45",
+            "step": "0.01",
+            "prepend": "$",
+            "append": ""
+        },
+        {
+            "key": "field_cce_series_club_price",
+            "label": "Club price",
+            "name": "cce_series_club_price",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "What active club members pay. Leave blank to charge members the general price. Paused members pay the general price.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": 0,
+            "max": "",
+            "allow_in_bindings": 0,
+            "placeholder": "35",
             "step": "0.01",
             "prepend": "$",
             "append": ""
@@ -298,7 +227,7 @@
     "instruction_placement": "label",
     "hide_on_screen": [],
     "active": true,
-    "description": "Registered by the TLC Events plugin (acf-json).",
+    "description": "Registered by the Club Connection Events plugin (acf-json).",
     "show_in_rest": false,
     "display_title": "",
     "allow_ai_access": false,

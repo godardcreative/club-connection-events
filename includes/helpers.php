@@ -102,13 +102,14 @@ function cce_events_format_time_range( $start, $end ) {
 }
 
 /**
- * Is this `event` post a series (a recurring gathering with occurrences)?
+ * Is this post an Event (the parent of Event Dates)? Every Event is: a
+ * one-time event is an Event with a single date.
  *
- * @param int $post_id Event post ID.
+ * @param int $post_id Post ID.
  * @return bool
  */
 function cce_events_is_series( $post_id ) {
-	return (bool) get_post_meta( absint( $post_id ), 'cce_is_series', true );
+	return 'cce_event' === get_post_type( absint( $post_id ) );
 }
 
 /**
@@ -194,7 +195,7 @@ function cce_events_join_names( array $names ) {
 }
 
 /**
- * The Divi page that is the public face of a series, if one is linked.
+ * The page that is the public face of an Event, if one is linked.
  *
  * @param int $series_id Series `event` ID.
  * @return int Page ID or 0.
@@ -205,8 +206,8 @@ function cce_events_series_page_id( $series_id ) {
 }
 
 /**
- * The public URL path of a series, no slashes at either end: "events/sip-mingle"
- * when a page is linked, else "event/sip-mingle".
+ * The public URL path of a series, no slashes at either end: "events/harvest-party"
+ * when a page is linked, else "event/harvest-party".
  *
  * @param int $series_id Series ID.
  * @return string
@@ -216,7 +217,16 @@ function cce_events_series_path( $series_id ) {
 	if ( $page_id ) {
 		return trim( get_page_uri( $page_id ), '/' );
 	}
-	return 'event/' . get_post_field( 'post_name', absint( $series_id ) );
+	return cce_events_event_slug() . '/' . get_post_field( 'post_name', absint( $series_id ) );
+}
+
+/**
+ * The Event post type's public slug.
+ *
+ * @return string
+ */
+function cce_events_event_slug() {
+	return trim( (string) apply_filters( 'cce_events_event_slug', 'event' ), '/' );
 }
 
 /**
@@ -231,7 +241,7 @@ function cce_events_series_key( $series_id ) {
 }
 
 /**
- * Where "More about Sip & Mingle" points: the linked page, else the series post.
+ * Where "More about Harvest Party" points: the linked page, else the series post.
  *
  * @param int $series_id Series ID.
  * @return string
@@ -242,7 +252,7 @@ function cce_events_series_url( $series_id ) {
 }
 
 /**
- * Find a series by its key or post slug ("sip-mingle").
+ * Find a series by its key or post slug ("harvest-party").
  *
  * @param string $key Slug.
  * @return int Series ID or 0.
@@ -274,27 +284,21 @@ function cce_events_series_ids() {
 				'post_status'        => 'publish',
 				'posts_per_page'     => -1,
 				'fields'             => 'ids',
-				'ignore_custom_sort' => true, // Post Types Order is active on this site.
-				'meta_query'         => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-					array(
-						'key'   => 'cce_is_series',
-						'value' => '1',
-					),
-				),
+				'ignore_custom_sort' => true, // Ignored by Post Types Order, which would reorder the result.
 			)
 		)
 	);
 }
 
 /**
- * The collective as a schema.org Organization, shared by Event and venue schema.
+ * The site as a schema.org Organization, shared by Event and venue schema.
  *
  * @return array
  */
 function cce_events_schema_organization() {
 	$org = array(
 		'@type' => 'Organization',
-		'name'  => 'The Launch Collective Sonoma County',
+		'name'  => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
 		'url'   => home_url( '/' ),
 	);
 	return apply_filters( 'cce_events_schema_organization', $org );
@@ -316,4 +320,29 @@ function cce_events_schema_text( $html, $max = 300 ) {
 	$cut  = mb_substr( $text, 0, $max );
 	$stop = mb_strrpos( $cut, '. ' );
 	return $stop ? mb_substr( $cut, 0, $stop + 1 ) : rtrim( $cut ) . '…';
+}
+
+/**
+ * The public page that lists events. Set it with the cce_events_listing_url
+ * filter; the default is /events/.
+ *
+ * @return string
+ */
+function cce_events_listing_url() {
+	return (string) apply_filters( 'cce_events_listing_url', home_url( '/events/' ) );
+}
+
+/**
+ * The store's logo: WooCommerce's email header image, else the theme's
+ * custom logo. Empty when neither is set.
+ *
+ * @return string
+ */
+function cce_events_logo_url() {
+	$url = (string) get_option( 'woocommerce_email_header_image', '' );
+	if ( '' === $url ) {
+		$logo_id = (int) get_theme_mod( 'custom_logo' );
+		$url     = $logo_id ? (string) wp_get_attachment_image_url( $logo_id, 'medium' ) : '';
+	}
+	return (string) apply_filters( 'cce_events_logo_url', $url );
 }

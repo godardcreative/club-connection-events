@@ -1,6 +1,6 @@
 {
     "key": "group_cce_host",
-    "title": "Host details",
+    "title": "Venue details",
     "fields": [
         {
             "key": "field_cce_host_image",
@@ -33,7 +33,7 @@
             "name": "cce_host_blurb",
             "aria-label": "",
             "type": "textarea",
-            "instructions": "One or two sentences in the host's voice.",
+            "instructions": "One or two sentences about the place.",
             "required": false,
             "conditional_logic": false,
             "wrapper": {
@@ -49,11 +49,11 @@
         },
         {
             "key": "field_cce_host_people",
-            "label": "Host people",
+            "label": "Hosted by",
             "name": "cce_host_people",
             "aria-label": "",
             "type": "user",
-            "instructions": "Members behind the business. Shown as \"Hosted by ...\"",
+            "instructions": "People with a site account behind this venue or event, like the winemaker. Shown as \"Hosted by ...\"",
             "required": false,
             "conditional_logic": false,
             "wrapper": {
@@ -69,11 +69,11 @@
         },
         {
             "key": "field_cce_host_people_names",
-            "label": "Host names (not members)",
+            "label": "Hosted by (names)",
             "name": "cce_host_people_names",
             "aria-label": "",
             "type": "text",
-            "instructions": "For hosts without a site account. Shown alongside any members above.",
+            "instructions": "For hosts without a site account. Shown alongside any people above.",
             "required": false,
             "conditional_logic": false,
             "wrapper": {
@@ -81,7 +81,7 @@
                 "class": "",
                 "id": ""
             },
-            "placeholder": "Jen Tunny Stark and Brooke Lennox",
+            "placeholder": "Our winemaker",
             "default_value": "",
             "maxlength": "",
             "prepend": "",
@@ -187,7 +187,7 @@
             "name": "cce_host_access_notes",
             "aria-label": "",
             "type": "textarea",
-            "instructions": "Step-free entry, parking, transit. Shown on every date at this host.",
+            "instructions": "Parking, step-free entry, where to check in. Shown on every date here.",
             "required": false,
             "conditional_logic": false,
             "wrapper": {
@@ -223,7 +223,7 @@
         },
         {
             "key": "field_cce_host_dropbox",
-            "label": "Dropbox assets (private)",
+            "label": "Shared assets (private)",
             "name": "cce_host_dropbox",
             "aria-label": "",
             "type": "url",
@@ -255,7 +255,7 @@
     "instruction_placement": "label",
     "hide_on_screen": [],
     "active": true,
-    "description": "Registered by the TLC Events plugin (acf-json).",
+    "description": "Registered by the Club Connection Events plugin (acf-json).",
     "show_in_rest": false,
     "display_title": "",
     "allow_ai_access": false,

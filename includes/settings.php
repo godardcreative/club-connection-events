@@ -1,13 +1,11 @@
 <?php
 /**
- * Events > Settings: where the Turnstile secret key lives when it is not in
- * wp-config.php.
+ * Events > Settings: where notices go, optional Turnstile keys, and previews.
  *
- * Order of precedence: the CCE_TURNSTILE_SECRET_KEY constant (wp-config.php)
- * wins; otherwise the key saved on this screen. The saved key is stored in
- * the database (not autoloaded) and never printed back into the page: the
- * field shows only whether a key is saved. Leaving the field blank keeps the
- * saved key; the "Remove" box clears it.
+ * Turnstile is optional. The RSVP form already has a honeypot, a signed
+ * timing check and a rate limit. Saving both Turnstile keys adds Cloudflare's
+ * check on top. A CCE_TURNSTILE_SECRET_KEY constant in wp-config.php wins over
+ * a saved secret, and a saved secret is never printed back into the page.
  *
  * @package CCE_Events
  */
@@ -55,7 +53,7 @@ function cce_events_settings_url() {
 function cce_events_settings_menu() {
 	add_submenu_page(
 		'edit.php?post_type=cce_event',
-		__( 'TLC Events Settings', 'club-connection-events' ),
+		__( 'Event Settings', 'club-connection-events' ),
 		__( 'Settings', 'club-connection-events' ),
 		'manage_options',
 		'cce-events-settings',
@@ -73,11 +71,14 @@ function cce_events_settings_save() {
 	}
 	check_admin_referer( 'cce_events_settings', 'cce_events_settings_nonce' );
 
-	$status = 'unchanged';
+	$notify = isset( $_POST['cce_events_notify_email'] ) ? sanitize_email( wp_unslash( $_POST['cce_events_notify_email'] ) ) : '';
+	update_option( 'cce_events_notify_email', is_email( $notify ) ? $notify : '', false );
+
+	$site = isset( $_POST['cce_events_turnstile_site'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['cce_events_turnstile_site'] ) ) ) : '';
+	update_option( 'cce_events_turnstile_site', $site, false );
 
 	if ( ! empty( $_POST['cce_events_turnstile_remove'] ) ) {
 		delete_option( 'cce_events_turnstile_secret' );
-		$status = 'removed';
 	} else {
 		// A key is opaque: trim it, keep it as typed. Never logged, never echoed.
 		$secret = isset( $_POST['cce_events_turnstile_secret'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['cce_events_turnstile_secret'] ) ) ) : '';
@@ -87,11 +88,10 @@ function cce_events_settings_save() {
 			} else {
 				update_option( 'cce_events_turnstile_secret', $secret, false );
 			}
-			$status = 'saved';
 		}
 	}
 
-	wp_safe_redirect( add_query_arg( 'cce_settings', $status, cce_events_settings_url() ) );
+	wp_safe_redirect( add_query_arg( 'cce_settings', 'saved', cce_events_settings_url() ) );
 	exit;
 }
 add_action( 'admin_post_cce_events_save_settings', 'cce_events_settings_save' );
@@ -104,60 +104,73 @@ function cce_events_settings_page() {
 		return;
 	}
 	$source = cce_events_turnstile_secret_source();
-	$notice = isset( $_GET['cce_settings'] ) ? sanitize_key( wp_unslash( $_GET['cce_settings'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
-	$notes  = array(
-		'saved'     => __( 'Turnstile secret key saved. Event submissions are verified again.', 'club-connection-events' ),
-		'removed'   => __( 'Turnstile secret key removed. Event submissions will be rejected until a key is set.', 'club-connection-events' ),
-		'unchanged' => __( 'Nothing changed. The saved key, if any, is still in place.', 'club-connection-events' ),
-	);
+	$saved  = isset( $_GET['cce_settings'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['cce_settings'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
+	$ts     = cce_events_turnstile_keys();
 	?>
 	<div class="wrap">
-		<h1><?php esc_html_e( 'TLC Events Settings', 'club-connection-events' ); ?></h1>
+		<h1><?php esc_html_e( 'Event Settings', 'club-connection-events' ); ?></h1>
 
-		<?php if ( isset( $notes[ $notice ] ) ) : ?>
-			<div class="notice notice-<?php echo 'saved' === $notice ? 'success' : 'info'; ?>"><p><?php echo esc_html( $notes[ $notice ] ); ?></p></div>
+		<?php if ( $saved ) : ?>
+			<div class="notice notice-success"><p><?php esc_html_e( 'Settings saved.', 'club-connection-events' ); ?></p></div>
 		<?php endif; ?>
 
-		<h2><?php esc_html_e( 'Cloudflare Turnstile', 'club-connection-events' ); ?></h2>
-		<p><?php esc_html_e( 'The secret key lets the community calendar check that event submissions come from people, not bots. Without it, every submission is rejected.', 'club-connection-events' ); ?></p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="cce_events_save_settings">
+			<?php wp_nonce_field( 'cce_events_settings', 'cce_events_settings_nonce' ); ?>
 
-		<?php if ( 'config' === $source ) : ?>
-			<p><strong><?php esc_html_e( 'In use: the key defined in wp-config.php.', 'club-connection-events' ); ?></strong> <?php esc_html_e( 'It overrides anything saved here.', 'club-connection-events' ); ?></p>
-		<?php else : ?>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="cce_events_save_settings">
-				<?php wp_nonce_field( 'cce_events_settings', 'cce_events_settings_nonce' ); ?>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><label for="cce_events_turnstile_secret"><?php esc_html_e( 'Secret key', 'club-connection-events' ); ?></label></th>
-						<td>
+			<h2><?php esc_html_e( 'Notices', 'club-connection-events' ); ?></h2>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="cce_events_notify_email"><?php esc_html_e( 'Send notices to', 'club-connection-events' ); ?></label></th>
+					<td>
+						<input type="email" id="cce_events_notify_email" name="cce_events_notify_email" class="regular-text" value="<?php echo esc_attr( (string) get_option( 'cce_events_notify_email', '' ) ); ?>" placeholder="<?php echo esc_attr( (string) get_option( 'admin_email' ) ); ?>">
+						<p class="description"><?php esc_html_e( 'New RSVPs, cancellations, and the RSVP list before each date. Blank uses the site admin email.', 'club-connection-events' ); ?></p>
+					</td>
+				</tr>
+			</table>
+
+			<h2><?php esc_html_e( 'Cloudflare Turnstile (optional)', 'club-connection-events' ); ?></h2>
+			<p><?php esc_html_e( 'The RSVP form already turns away most bots on its own. Add both keys to put a Turnstile check on it too.', 'club-connection-events' ); ?></p>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="cce_events_turnstile_site"><?php esc_html_e( 'Site key', 'club-connection-events' ); ?></label></th>
+					<td>
+						<?php if ( defined( 'CCE_TURNSTILE_SITE_KEY' ) ) : ?>
+							<p><?php esc_html_e( 'Set in wp-config.php.', 'club-connection-events' ); ?></p>
+						<?php else : ?>
+							<input type="text" id="cce_events_turnstile_site" name="cce_events_turnstile_site" class="regular-text" value="<?php echo esc_attr( (string) get_option( 'cce_events_turnstile_site', '' ) ); ?>" spellcheck="false">
+						<?php endif; ?>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="cce_events_turnstile_secret"><?php esc_html_e( 'Secret key', 'club-connection-events' ); ?></label></th>
+					<td>
+						<?php if ( 'config' === $source ) : ?>
+							<p><?php esc_html_e( 'Set in wp-config.php, which overrides anything saved here.', 'club-connection-events' ); ?></p>
+						<?php else : ?>
 							<input type="password" id="cce_events_turnstile_secret" name="cce_events_turnstile_secret" class="regular-text" autocomplete="new-password" spellcheck="false" placeholder="<?php echo 'settings' === $source ? esc_attr__( 'A key is saved. Paste a new one to replace it.', 'club-connection-events' ) : esc_attr__( 'Paste the secret key', 'club-connection-events' ); ?>">
-							<p class="description">
-								<?php if ( 'settings' === $source ) : ?>
-									<?php esc_html_e( 'Status: a key is saved. Leave blank to keep it.', 'club-connection-events' ); ?>
-								<?php else : ?>
-									<?php esc_html_e( 'Status: no key saved. Submissions are being rejected.', 'club-connection-events' ); ?>
-								<?php endif; ?>
-							</p>
-						</td>
-					</tr>
-					<?php if ( 'settings' === $source ) : ?>
-						<tr>
-							<th scope="row"><?php esc_html_e( 'Remove', 'club-connection-events' ); ?></th>
-							<td><label><input type="checkbox" name="cce_events_turnstile_remove" value="1"> <?php esc_html_e( 'Remove the saved key', 'club-connection-events' ); ?></label></td>
-						</tr>
-					<?php endif; ?>
-				</table>
-				<?php submit_button( __( 'Save', 'club-connection-events' ) ); ?>
-			</form>
-		<?php endif; ?>
+							<?php if ( 'settings' === $source ) : ?>
+								<p><label><input type="checkbox" name="cce_events_turnstile_remove" value="1"> <?php esc_html_e( 'Remove the saved key', 'club-connection-events' ); ?></label></p>
+							<?php endif; ?>
+						<?php endif; ?>
+						<p class="description"><?php echo $ts['site'] ? esc_html__( 'Status: on. The RSVP form shows the Turnstile check.', 'club-connection-events' ) : esc_html__( 'Status: off.', 'club-connection-events' ); ?></p>
+					</td>
+				</tr>
+			</table>
+			<?php submit_button( __( 'Save settings', 'club-connection-events' ) ); ?>
+		</form>
 
 		<h2><?php esc_html_e( 'RSVP confirmation email', 'club-connection-events' ); ?></h2>
-		<p><?php esc_html_e( 'Guests who RSVP on an Event Date page get a branded confirmation with the date, venue, hosts, and calendar and map links.', 'club-connection-events' ); ?></p>
+		<p><?php esc_html_e( 'Guests who RSVP get a confirmation with the date, venue, calendar and map links, and a link to cancel. It uses your WooCommerce email look.', 'club-connection-events' ); ?></p>
 		<p><a class="button" href="<?php echo esc_url( cce_events_rsvp_preview_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Preview the RSVP email', 'club-connection-events' ); ?></a></p>
 
 		<h2><?php esc_html_e( 'RSVP list', 'club-connection-events' ); ?></h2>
-		<p><?php esc_html_e( 'Twelve hours before each Event Date with a host, the list of everyone who RSVPed goes to hello@tlcsoco.com.', 'club-connection-events' ); ?></p>
+		<p>
+			<?php
+			/* translators: %s: email address. */
+			echo esc_html( sprintf( __( 'Twelve hours before each date, the list of everyone coming goes to %s.', 'club-connection-events' ), cce_events_notify_email() ) );
+			?>
+		</p>
 		<p><a class="button" href="<?php echo esc_url( cce_events_roster_preview_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Preview the RSVP list', 'club-connection-events' ); ?></a></p>
 	</div>
 	<?php

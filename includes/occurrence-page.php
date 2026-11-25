@@ -2,14 +2,15 @@
 /**
  * The Event Date page: the full layout for one dated gathering.
  *
- * Divi supplies the header and footer; this fills the post content. Pair it
- * with a Divi Theme Builder template for Event Dates whose body holds a
- * single Post Content module, so the theme does not print its own title.
+ * The theme supplies the header and footer; this fills the post content. On
+ * a page builder (Divi, Elementor), give Event Dates a template whose body is
+ * a single Post Content module so the theme does not print its own title, or
+ * place [cce_event_date part="..."] blocks yourself.
  *
- * Order, top to bottom: date hero (series, date, when/where/admission strip,
- * RSVP + calendar, invite a friend, photo) · host story with address and
- * access · RSVP form · more dates in the series. No host yet: the host block
- * becomes a save-the-date box.
+ * Order, top to bottom: date hero (event, date, when/where/admission strip,
+ * RSVP or tickets + calendar, invite a friend, photo) · venue story with
+ * address and access · RSVP form or ticket box · more dates of the event. No
+ * venue yet: the venue block becomes a save-the-date box.
  *
  * @package CCE_Events
  */
@@ -57,8 +58,7 @@ function cce_events_more_dates( array $d, $count = 2 ) {
 	$key   = cce_events_series_key( $d['series_id'] );
 	$items = cce_events_upcoming(
 		array(
-			'include' => 'series',
-			'series'  => array( $key ),
+			'series' => array( $key ),
 		)
 	);
 	$more  = array();
@@ -85,7 +85,7 @@ function cce_events_render_occurrence_full( array $d, $part = 'all' ) {
 	$long_date = cce_events_format_date( $d['date'] );
 	$start     = $d['start'] ? date_i18n( 'g:i A', strtotime( '2000-01-01 ' . $d['start'] ) ) : '';
 	$sched     = (string) get_post_meta( $d['series_id'], 'cce_series_schedule_note', true );
-	$form_id   = absint( get_post_meta( $d['series_id'], 'cce_series_rsvp_form', true ) );
+	$rsvp      = cce_events_rsvp_enabled( $d );
 	$host      = $d['host'];
 	$open      = 'scheduled' === $d['status'];
 	$std       = ! empty( $d['save_the_date'] );
@@ -111,7 +111,6 @@ function cce_events_render_occurrence_full( array $d, $part = 'all' ) {
 		$where_2 = '';
 	}
 
-	$plan_who = $host && $host['people'] ? cce_events_join_names( $host['people'] ) : __( 'our hosts', 'club-connection-events' );
 	$more     = cce_events_more_dates( $d, 2 );
 
 	ob_start();
@@ -121,7 +120,7 @@ function cce_events_render_occurrence_full( array $d, $part = 'all' ) {
 		<?php if ( in_array( $part, array( 'all', 'hero' ), true ) ) : ?>
 			<?php if ( ! $open ) : ?>
 			<p class="cce-ed-status cce-ed-status--<?php echo esc_attr( $d['status'] ); ?>">
-				<?php echo 'cancelled' === $d['status'] ? esc_html__( 'This gathering is cancelled.', 'club-connection-events' ) : esc_html__( 'This gathering is postponed. A new date is coming.', 'club-connection-events' ); ?>
+				<?php echo 'cancelled' === $d['status'] ? esc_html__( 'This event is cancelled.', 'club-connection-events' ) : esc_html__( 'This event is postponed. A new date is coming.', 'club-connection-events' ); ?>
 			</p>
 		<?php endif; ?>
 
@@ -167,7 +166,7 @@ function cce_events_render_occurrence_full( array $d, $part = 'all' ) {
 							<a class="cce-btn" href="#tickets"><?php esc_html_e( 'Get tickets', 'club-connection-events' ); ?></a>
 						<?php elseif ( 'sold_out' === $tix ) : ?>
 							<span class="cce-btn cce-btn--quiet cce-btn--off"><?php esc_html_e( 'Sold out', 'club-connection-events' ); ?></span>
-						<?php elseif ( $form_id && ! $std ) : ?>
+						<?php elseif ( $rsvp ) : ?>
 							<a class="cce-btn" href="#rsvp"><?php esc_html_e( 'RSVP', 'club-connection-events' ); ?></a>
 						<?php endif; ?>
 						<a class="cce-btn<?php echo $std ? '' : ' cce-btn--quiet'; ?>" href="<?php echo esc_url( $cal_url ); ?>"><?php esc_html_e( 'Add to calendar', 'club-connection-events' ); ?></a>
@@ -203,7 +202,7 @@ function cce_events_render_occurrence_full( array $d, $part = 'all' ) {
 			<?php if ( $host ) : ?>
 			<section class="cce-ed-host">
 				<article class="cce-ed-host-story">
-					<p class="cce-ed-kicker"><?php esc_html_e( 'Hosted at', 'club-connection-events' ); ?></p>
+					<p class="cce-ed-kicker"><?php esc_html_e( 'Where', 'club-connection-events' ); ?></p>
 					<h2 class="cce-ed-h2">
 						<a href="<?php echo esc_url( get_permalink( $host['id'] ) ); ?>"><?php echo esc_html( $host['name'] ); ?></a>
 					</h2>
@@ -242,7 +241,7 @@ function cce_events_render_occurrence_full( array $d, $part = 'all' ) {
 					<?php endif; ?>
 					<?php if ( $d['summary'] ) : ?>
 						<div>
-							<p class="cce-ed-label"><?php esc_html_e( 'The gathering', 'club-connection-events' ); ?></p>
+							<p class="cce-ed-label"><?php esc_html_e( 'The event', 'club-connection-events' ); ?></p>
 							<p><?php echo esc_html( $d['summary'] ); ?></p>
 						</div>
 					<?php endif; ?>
@@ -251,7 +250,7 @@ function cce_events_render_occurrence_full( array $d, $part = 'all' ) {
 		<?php else : ?>
 			<section class="cce-ed-std">
 				<p class="cce-ed-kicker"><?php esc_html_e( 'Save the date', 'club-connection-events' ); ?></p>
-				<p><?php esc_html_e( 'Our host for this date is coming soon. Add it to your calendar now and the location will fill in once it is confirmed. RSVPs open then too.', 'club-connection-events' ); ?></p>
+				<p><?php esc_html_e( 'The location for this date is coming soon. Add it to your calendar now and the details will fill in once they are set. RSVPs and tickets open then too.', 'club-connection-events' ); ?></p>
 				<?php if ( $d['details'] ) : ?>
 					<div class="cce-ed-details"><?php echo wp_kses_post( wpautop( $d['details'] ) ); ?></div>
 				<?php endif; ?>
@@ -265,28 +264,7 @@ function cce_events_render_occurrence_full( array $d, $part = 'all' ) {
 				echo cce_events_ticket_box( $d ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside.
 			}
 			?>
-			<?php if ( $open && $form_id && ! $paid && ! $std ) : ?>
-			<section id="rsvp" class="cce-ed-rsvp">
-				<div class="cce-ed-rsvp-intro">
-					<h2 class="cce-ed-h2"><?php esc_html_e( 'RSVP', 'club-connection-events' ); ?></h2>
-					<p>
-						<?php
-						/* translators: %s: host names or "our hosts". */
-						echo esc_html( sprintf( __( 'Free to attend. RSVP so %s can plan.', 'club-connection-events' ), $plan_who ) );
-						?>
-					</p>
-					<p class="cce-ed-rsvp-for">
-						<?php
-						/* translators: %s: date. */
-						echo esc_html( sprintf( __( 'Your RSVP is for %s.', 'club-connection-events' ), $long_date ) );
-						?>
-					</p>
-				</div>
-				<div class="cce-ed-rsvp-form">
-					<?php echo do_shortcode( '[fluentform id="' . $form_id . '"]' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fluent Forms escapes its own output. ?>
-				</div>
-			</section>
-		<?php endif; ?>
+			<?php echo cce_events_rsvp_box( $d ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 		<?php endif; ?>
 
 		<?php if ( in_array( $part, array( 'all', 'more' ), true ) ) : ?>
@@ -323,7 +301,7 @@ function cce_events_render_occurrence_full( array $d, $part = 'all' ) {
 }
 
 /**
- * [cce_event_date part="hero"] — one part of the Event Date page, for a Divi
+ * [cce_event_date part="hero"] — one part of the Event Date page, for a page-builder
  * Theme Builder template. Parts: hero, host, rsvp, more, all. Reads the Event
  * Date being viewed; outputs nothing anywhere else, so it is safe to leave in
  * a template.
@@ -345,28 +323,3 @@ function cce_events_event_date_shortcode( $atts = array() ) {
 	return cce_events_render_occurrence_full( $data, $part );
 }
 add_shortcode( 'cce_event_date', 'cce_events_event_date_shortcode' );
-
-
-/**
- * The gold and sand line under the header on Event Date and Host pages,
- * matching the newsletter pages (Divi's chloe_border_medium section).
- */
-function cce_events_header_line() {
-	if ( is_singular( array( 'cce_event_date', 'cce_host' ) ) ) {
-		echo '<div class="cce-topline" aria-hidden="true"></div>';
-	}
-}
-add_action( 'et_before_main_content', 'cce_events_header_line' );
-
-/**
- * Inline style for the header line, so it does not depend on a shortcode
- * having enqueued the stylesheet.
- */
-function cce_events_header_line_style() {
-	if ( is_singular( array( 'cce_event_date', 'cce_host' ) ) ) {
-		wp_register_style( 'cce-events-topline', false, array(), CCE_EVENTS_VERSION );
-		wp_enqueue_style( 'cce-events-topline' );
-		wp_add_inline_style( 'cce-events-topline', '.cce-topline{display:block;height:11px;background:#F9BE4A;border-bottom:8px solid #EDD5BB;box-sizing:content-box;margin:0 0 32px;padding:0}' );
-	}
-}
-add_action( 'wp_enqueue_scripts', 'cce_events_header_line_style' );

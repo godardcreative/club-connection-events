@@ -1,8 +1,9 @@
 <?php
 /**
- * Hosts — the businesses that open their doors for a TLC gathering.
+ * Venues: the places events happen. The tasting room, the vineyard, a
+ * restaurant partner. Stored as the cce_host post type.
  *
- * Entered once, picked from a dropdown on every occurrence after. Each host
+ * Entered once, picked from a dropdown on every Event Date after. Each venue
  * has a public venue page at /venues/{slug}/ (includes/venue-page.php) and
  * also appears on Event Date pages, cards, and the calendar feed.
  *
@@ -18,16 +19,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 function cce_events_register_host_cpt() {
 	$labels = array(
-		'name'               => __( 'Hosts', 'club-connection-events' ),
-		'singular_name'      => __( 'Host', 'club-connection-events' ),
-		'menu_name'          => __( 'Hosts', 'club-connection-events' ),
-		'all_items'          => __( 'Hosts', 'club-connection-events' ),
-		'add_new_item'       => __( 'Add New Host', 'club-connection-events' ),
-		'edit_item'          => __( 'Edit Host', 'club-connection-events' ),
-		'new_item'           => __( 'New Host', 'club-connection-events' ),
-		'search_items'       => __( 'Search Hosts', 'club-connection-events' ),
-		'not_found'          => __( 'No hosts yet', 'club-connection-events' ),
-		'not_found_in_trash' => __( 'No hosts in the trash', 'club-connection-events' ),
+		'name'               => __( 'Venues', 'club-connection-events' ),
+		'singular_name'      => __( 'Venue', 'club-connection-events' ),
+		'menu_name'          => __( 'Venues', 'club-connection-events' ),
+		'all_items'          => __( 'Venues', 'club-connection-events' ),
+		'add_new_item'       => __( 'Add New Venue', 'club-connection-events' ),
+		'edit_item'          => __( 'Edit Venue', 'club-connection-events' ),
+		'new_item'           => __( 'New Venue', 'club-connection-events' ),
+		'search_items'       => __( 'Search Venues', 'club-connection-events' ),
+		'not_found'          => __( 'No venues yet', 'club-connection-events' ),
+		'not_found_in_trash' => __( 'No venues in the trash', 'club-connection-events' ),
 	);
 
 	register_post_type(
@@ -61,7 +62,7 @@ add_action( 'init', 'cce_events_register_host_cpt' );
  */
 function cce_events_host_title_placeholder( $text, $post ) {
 	if ( 'cce_host' === $post->post_type ) {
-		return __( 'Business name, e.g. Rena Charles Gallery', 'club-connection-events' );
+		return __( 'Venue name, e.g. The Tasting Room', 'club-connection-events' );
 	}
 	return $text;
 }
@@ -76,7 +77,7 @@ add_filter( 'enter_title_here', 'cce_events_host_title_placeholder', 10, 2 );
 function cce_events_host_columns( $columns ) {
 	return array(
 		'cb'           => $columns['cb'],
-		'title'        => __( 'Host', 'club-connection-events' ),
+		'title'        => __( 'Venue', 'club-connection-events' ),
 		'cce_city'     => __( 'City', 'club-connection-events' ),
 		'cce_upcoming' => __( 'Upcoming dates', 'club-connection-events' ),
 	);
