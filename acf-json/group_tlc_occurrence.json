@@ -1,0 +1,388 @@
+{
+    "key": "group_tlc_occurrence",
+    "title": "Event date",
+    "fields": [
+        {
+            "key": "field_tlc_occ_series",
+            "label": "Series",
+            "name": "tlc_occ_series",
+            "aria-label": "",
+            "type": "post_object",
+            "instructions": "",
+            "required": 1,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 50,
+                "class": "",
+                "id": ""
+            },
+            "post_type": [
+                "event"
+            ],
+            "return_format": "id",
+            "ui": 1,
+            "taxonomy": [],
+            "allow_null": 0,
+            "multiple": 0,
+            "bidirectional_target": []
+        },
+        {
+            "key": "field_tlc_occ_date",
+            "label": "Date",
+            "name": "tlc_occ_date",
+            "aria-label": "",
+            "type": "date_picker",
+            "instructions": "",
+            "required": 1,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 50,
+                "class": "",
+                "id": ""
+            },
+            "display_format": "l, F j, Y",
+            "return_format": "Ymd",
+            "first_day": 0,
+            "default_to_current_date": 0
+        },
+        {
+            "key": "field_tlc_occ_start",
+            "label": "Start time",
+            "name": "tlc_occ_start",
+            "aria-label": "",
+            "type": "time_picker",
+            "instructions": "Leave blank to use the series time.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 25,
+                "class": "",
+                "id": ""
+            },
+            "display_format": "g:i a",
+            "return_format": "H:i"
+        },
+        {
+            "key": "field_tlc_occ_end",
+            "label": "End time",
+            "name": "tlc_occ_end",
+            "aria-label": "",
+            "type": "time_picker",
+            "instructions": "Leave blank to use the series time.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 25,
+                "class": "",
+                "id": ""
+            },
+            "display_format": "g:i a",
+            "return_format": "H:i"
+        },
+        {
+            "key": "field_tlc_occ_host",
+            "label": "Host",
+            "name": "tlc_occ_host",
+            "aria-label": "",
+            "type": "post_object",
+            "instructions": "Leave blank until the host confirms. The date shows as a save-the-date until then.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 50,
+                "class": "",
+                "id": ""
+            },
+            "post_type": [
+                "tlc_host"
+            ],
+            "return_format": "id",
+            "allow_null": 1,
+            "ui": 1,
+            "taxonomy": [],
+            "multiple": 0,
+            "bidirectional_target": []
+        },
+        {
+            "key": "field_tlc_occ_theme",
+            "label": "Theme or special",
+            "name": "tlc_occ_theme",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 50,
+                "class": "",
+                "id": ""
+            },
+            "placeholder": "Holiday edition, white elephant",
+            "default_value": "",
+            "maxlength": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_occ_venue_note",
+            "label": "Venue note",
+            "name": "tlc_occ_venue_note",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "A one-off detail about where to find us this time.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "placeholder": "On the back patio",
+            "default_value": "",
+            "maxlength": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_occ_details",
+            "label": "Extra details",
+            "name": "tlc_occ_details",
+            "aria-label": "",
+            "type": "wysiwyg",
+            "instructions": "Only what differs from the series page.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "tabs": "visual",
+            "toolbar": "basic",
+            "media_upload": 0,
+            "default_value": "",
+            "delay": 0
+        },
+        {
+            "key": "field_tlc_occ_status",
+            "label": "Status",
+            "name": "tlc_occ_status",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 33,
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "scheduled": "Scheduled",
+                "postponed": "Postponed",
+                "cancelled": "Cancelled"
+            },
+            "default_value": "scheduled",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": "",
+            "return_format": "value",
+            "create_options": 0,
+            "save_options": 0
+        },
+        {
+            "key": "field_tlc_occ_admission",
+            "label": "Admission",
+            "name": "tlc_occ_admission",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "Paid dates sell tickets on this page. Free dates use the RSVP form.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 25,
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "free": "Free",
+                "paid": "Paid ticket"
+            },
+            "default_value": "free",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": "",
+            "return_format": "value",
+            "create_options": 0,
+            "save_options": 0
+        },
+        {
+            "key": "field_tlc_occ_ticket_price",
+            "label": "Ticket price",
+            "name": "tlc_occ_ticket_price",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "Leave blank to use the series price.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_occ_admission",
+                        "operator": "==",
+                        "value": "paid"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": 25,
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": 0,
+            "max": "",
+            "allow_in_bindings": 0,
+            "placeholder": "25",
+            "step": "0.01",
+            "prepend": "$",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_occ_capacity",
+            "label": "Ticket limit",
+            "name": "tlc_occ_capacity",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "Leave blank for no limit.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_occ_admission",
+                        "operator": "==",
+                        "value": "paid"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": 25,
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": 0,
+            "max": "",
+            "allow_in_bindings": 0,
+            "placeholder": "",
+            "step": "1",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_occ_tickets_sold_view",
+            "label": "Sold",
+            "name": "",
+            "aria-label": "",
+            "type": "message",
+            "instructions": "",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_occ_admission",
+                        "operator": "==",
+                        "value": "paid"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": 25,
+                "class": "",
+                "id": ""
+            },
+            "message": "Counted from paid orders. See the event's orders in WooCommerce.",
+            "new_lines": "",
+            "esc_html": 0
+        },
+        {
+            "key": "field_tlc_occ_ticket_includes",
+            "label": "What's included",
+            "name": "tlc_occ_ticket_includes",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "One short line shown with the price, like: Includes a glass of wine or a beverage.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_occ_admission",
+                        "operator": "==",
+                        "value": "paid"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 120,
+            "allow_in_bindings": 0,
+            "placeholder": "Includes a glass of wine or a beverage",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_occ_ticket_url",
+            "label": "Outside ticket link",
+            "name": "tlc_occ_ticket_url",
+            "aria-label": "",
+            "type": "url",
+            "instructions": "Only for tickets sold somewhere else. Leave blank to sell tickets here.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_occ_admission",
+                        "operator": "==",
+                        "value": "paid"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "placeholder": ""
+        }
+    ],
+    "location": [
+        [
+            {
+                "param": "post_type",
+                "operator": "==",
+                "value": "tlc_occurrence"
+            }
+        ]
+    ],
+    "menu_order": 0,
+    "position": "normal",
+    "style": "default",
+    "label_placement": "top",
+    "instruction_placement": "label",
+    "hide_on_screen": [],
+    "active": true,
+    "description": "Registered by the TLC Events plugin (acf-json).",
+    "show_in_rest": false,
+    "display_title": "",
+    "allow_ai_access": false,
+    "ai_description": "",
+    "modified": 1793663141
+}

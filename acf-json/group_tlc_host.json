@@ -1,0 +1,264 @@
+{
+    "key": "group_tlc_host",
+    "title": "Host details",
+    "fields": [
+        {
+            "key": "field_tlc_host_image",
+            "label": "Logo or photo",
+            "name": "tlc_host_image",
+            "aria-label": "",
+            "type": "image",
+            "instructions": "Square works best on event cards.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 30,
+                "class": "",
+                "id": ""
+            },
+            "return_format": "id",
+            "preview_size": "thumbnail",
+            "library": "all",
+            "min_width": 0,
+            "min_height": 0,
+            "min_size": 0,
+            "max_width": 0,
+            "max_height": 0,
+            "max_size": 0,
+            "mime_types": ""
+        },
+        {
+            "key": "field_tlc_host_blurb",
+            "label": "Short blurb",
+            "name": "tlc_host_blurb",
+            "aria-label": "",
+            "type": "textarea",
+            "instructions": "One or two sentences in the host's voice.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 70,
+                "class": "",
+                "id": ""
+            },
+            "rows": 4,
+            "maxlength": 300,
+            "default_value": "",
+            "new_lines": "",
+            "placeholder": ""
+        },
+        {
+            "key": "field_tlc_host_people",
+            "label": "Host people",
+            "name": "tlc_host_people",
+            "aria-label": "",
+            "type": "user",
+            "instructions": "Members behind the business. Shown as \"Hosted by ...\"",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "multiple": 1,
+            "allow_null": 1,
+            "return_format": "id",
+            "role": "",
+            "bidirectional_target": []
+        },
+        {
+            "key": "field_tlc_host_people_names",
+            "label": "Host names (not members)",
+            "name": "tlc_host_people_names",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "For hosts without a site account. Shown alongside any members above.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "placeholder": "Jen Tunny Stark and Brooke Lennox",
+            "default_value": "",
+            "maxlength": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_host_address",
+            "label": "Street address",
+            "name": "tlc_host_address",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 1,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 60,
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_host_city",
+            "label": "City",
+            "name": "tlc_host_city",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 1,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 40,
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_host_map_url",
+            "label": "Map link",
+            "name": "tlc_host_map_url",
+            "aria-label": "",
+            "type": "url",
+            "instructions": "",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 50,
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "placeholder": ""
+        },
+        {
+            "key": "field_tlc_host_url",
+            "label": "Website",
+            "name": "tlc_host_url",
+            "aria-label": "",
+            "type": "url",
+            "instructions": "",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 50,
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "placeholder": ""
+        },
+        {
+            "key": "field_tlc_host_instagram",
+            "label": "Instagram handle",
+            "name": "tlc_host_instagram",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 50,
+                "class": "",
+                "id": ""
+            },
+            "placeholder": "@handle",
+            "default_value": "",
+            "maxlength": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_host_access_notes",
+            "label": "Parking and access",
+            "name": "tlc_host_access_notes",
+            "aria-label": "",
+            "type": "textarea",
+            "instructions": "Step-free entry, parking, transit. Shown on every date at this host.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "rows": 3,
+            "default_value": "",
+            "new_lines": "",
+            "maxlength": "",
+            "placeholder": ""
+        },
+        {
+            "key": "field_tlc_host_contact",
+            "label": "Contact for the day (private)",
+            "name": "tlc_host_contact",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "Name, phone, email. Never shown on the site.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 50,
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_host_dropbox",
+            "label": "Dropbox assets (private)",
+            "name": "tlc_host_dropbox",
+            "aria-label": "",
+            "type": "url",
+            "instructions": "Never shown on the site.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": 50,
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "placeholder": ""
+        }
+    ],
+    "location": [
+        [
+            {
+                "param": "post_type",
+                "operator": "==",
+                "value": "tlc_host"
+            }
+        ]
+    ],
+    "menu_order": 0,
+    "position": "normal",
+    "style": "default",
+    "label_placement": "top",
+    "instruction_placement": "label",
+    "hide_on_screen": [],
+    "active": true,
+    "description": "Registered by the TLC Events plugin (acf-json).",
+    "show_in_rest": false,
+    "display_title": "",
+    "allow_ai_access": false,
+    "ai_description": "",
+    "modified": 1791052673
+}

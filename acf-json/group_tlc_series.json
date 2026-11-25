@@ -1,0 +1,307 @@
+{
+    "key": "group_tlc_series",
+    "title": "Recurring series",
+    "fields": [
+        {
+            "key": "field_tlc_is_series",
+            "label": "This is a recurring series",
+            "name": "tlc_is_series",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "Turn on for Sip & Mingle, Coffee & Convo, and anything else that repeats. Its dates are added under Events > Event Dates.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "ui": 1,
+            "default_value": 0,
+            "message": "",
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_tlc_series_page",
+            "label": "Series page",
+            "name": "tlc_series_page",
+            "aria-label": "",
+            "type": "post_object",
+            "instructions": "The page people visit for this series, e.g. Events > Sip & Mingle. Dates then live under that page, and this event's own address forwards to it.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_is_series",
+                        "operator": "==",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "post_type": [
+                "page"
+            ],
+            "return_format": "id",
+            "allow_null": 1,
+            "ui": 1,
+            "taxonomy": [],
+            "multiple": 0,
+            "bidirectional_target": []
+        },
+        {
+            "key": "field_tlc_series_summary",
+            "label": "Card summary",
+            "name": "tlc_series_summary",
+            "aria-label": "",
+            "type": "textarea",
+            "instructions": "One or two sentences shown on event cards.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_is_series",
+                        "operator": "==",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "rows": 3,
+            "maxlength": 200,
+            "default_value": "",
+            "new_lines": "",
+            "placeholder": ""
+        },
+        {
+            "key": "field_tlc_series_schedule_note",
+            "label": "Run of the evening",
+            "name": "tlc_series_schedule_note",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "Shown under the time on each date page.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_is_series",
+                        "operator": "==",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "placeholder": "Introductions at 6:15",
+            "default_value": "",
+            "maxlength": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_series_rsvp_form",
+            "label": "RSVP form ID",
+            "name": "tlc_series_rsvp_form",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "The Fluent Forms form shown on each date page (Sip & Mingle is 4, Coffee & Convo is 5). Leave blank for no form.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_is_series",
+                        "operator": "==",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "min": 1,
+            "default_value": "",
+            "max": "",
+            "step": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_series_cadence",
+            "label": "Rhythm",
+            "name": "tlc_series_cadence",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "Describes the rhythm only. Real dates come from Event Dates.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_is_series",
+                        "operator": "==",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "placeholder": "Monthly, rotating venues",
+            "default_value": "",
+            "maxlength": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_tlc_series_start",
+            "label": "Usual start time",
+            "name": "tlc_series_start",
+            "aria-label": "",
+            "type": "time_picker",
+            "instructions": "",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_is_series",
+                        "operator": "==",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "display_format": "g:i a",
+            "return_format": "H:i"
+        },
+        {
+            "key": "field_tlc_series_end",
+            "label": "Usual end time",
+            "name": "tlc_series_end",
+            "aria-label": "",
+            "type": "time_picker",
+            "instructions": "",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_is_series",
+                        "operator": "==",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "display_format": "g:i a",
+            "return_format": "H:i"
+        },
+        {
+            "key": "field_tlc_series_host",
+            "label": "Usual host",
+            "name": "tlc_series_host",
+            "aria-label": "",
+            "type": "post_object",
+            "instructions": "Leave blank when the location rotates.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_is_series",
+                        "operator": "==",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "post_type": [
+                "tlc_host"
+            ],
+            "return_format": "id",
+            "allow_null": 1,
+            "ui": 1,
+            "taxonomy": [],
+            "multiple": 0,
+            "bidirectional_target": []
+        },
+        {
+            "key": "field_tlc_series_ticket_price",
+            "label": "Default ticket price",
+            "name": "tlc_series_ticket_price",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "Used when a dated event in this series is set to Paid ticket and has no price of its own.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_tlc_is_series",
+                        "operator": "==",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": 0,
+            "max": "",
+            "allow_in_bindings": 0,
+            "placeholder": "25",
+            "step": "0.01",
+            "prepend": "$",
+            "append": ""
+        }
+    ],
+    "location": [
+        [
+            {
+                "param": "post_type",
+                "operator": "==",
+                "value": "event"
+            }
+        ]
+    ],
+    "menu_order": 0,
+    "position": "side",
+    "style": "default",
+    "label_placement": "top",
+    "instruction_placement": "label",
+    "hide_on_screen": [],
+    "active": true,
+    "description": "Registered by the TLC Events plugin (acf-json).",
+    "show_in_rest": false,
+    "display_title": "",
+    "allow_ai_access": false,
+    "ai_description": "",
+    "modified": 1793663141
+}
