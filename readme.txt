@@ -2,12 +2,16 @@
 Contributors: andreagodard
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 0.1.3
+Stable tag: 0.1.4
 License: GPLv2 or later
 
 Events and tastings for Club Connection Pro: RSVPs, tickets with club pricing, and a door list.
 
 == Changelog ==
+
+= 0.1.4 =
+* Events open in the classic edit screen, with their fields full width.
+* The Event Date screen says to add an Event first when none is published.
 
 = 0.1.3 =
 * Define the three color variables (copper, line, tint) the stylesheet used but never set, so borders and tints show on every theme.

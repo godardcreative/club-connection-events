@@ -71,3 +71,43 @@ function cce_events_acf_save_json( $paths, $post ) {
 	return $paths;
 }
 add_filter( 'acf/json/save_paths', 'cce_events_acf_save_json', 10, 2 );
+
+/**
+ * Events use the classic edit screen, like Event Dates and Venues, so their
+ * fields sit full width under the description instead of in the block
+ * editor's narrow side panel.
+ *
+ * @param bool   $use       Whether to use the block editor.
+ * @param string $post_type Post type.
+ * @return bool
+ */
+function cce_events_classic_editor_for_events( $use, $post_type ) {
+	return 'cce_event' === $post_type ? false : $use;
+}
+add_filter( 'use_block_editor_for_post_type', 'cce_events_classic_editor_for_events', 10, 2 );
+
+/**
+ * How many Events are published.
+ *
+ * @return int
+ */
+function cce_events_published_event_count() {
+	$counts = wp_count_posts( 'cce_event' );
+	return isset( $counts->publish ) ? (int) $counts->publish : 0;
+}
+
+/**
+ * On the Event Date and Event Dates screens, say so when there is no
+ * published Event to attach a date to. The Event dropdown only lists
+ * published Events, so it reads "No results found" until one exists.
+ */
+function cce_events_no_event_notice() {
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( ! $screen || 'cce_event_date' !== $screen->post_type || cce_events_published_event_count() > 0 ) {
+		return;
+	}
+	echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Add an Event first.', 'club-connection-events' ) . '</strong> ' .
+		esc_html__( 'Each date belongs to an Event, like "Harvest Party". Publish the Event, then come back here to give it a date.', 'club-connection-events' ) .
+		' <a href="' . esc_url( admin_url( 'post-new.php?post_type=cce_event' ) ) . '">' . esc_html__( 'Add an Event', 'club-connection-events' ) . '</a></p></div>';
+}
+add_action( 'admin_notices', 'cce_events_no_event_notice' );
