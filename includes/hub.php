@@ -116,7 +116,7 @@ function cce_events_next_shortcode( $atts = array() ) {
 		array(
 			'count'   => 4,
 			'include' => 'events',
-			'empty'   => __( 'Hosts for our next gatherings are being confirmed. The dates below are ready to save.', 'club-connection-events' ),
+			'empty'   => __( 'Details for our next events are on the way. The dates below are ready to save.', 'club-connection-events' ),
 		),
 		$atts,
 		'cce_events_next'
@@ -125,7 +125,8 @@ function cce_events_next_shortcode( $atts = array() ) {
 
 	wp_enqueue_style( 'cce-events-listing' );
 	if ( ! $split['next'] ) {
-		return '<p class="cce-hub-empty">' . esc_html( $atts['empty'] ) . '</p>';
+		// empty="" prints nothing, so a page pairing this with [cce_events_coming] shows one message, not two.
+		return '' === $atts['empty'] ? '' : '<p class="cce-hub-empty">' . esc_html( $atts['empty'] ) . '</p>';
 	}
 
 	ob_start();

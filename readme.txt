@@ -2,12 +2,15 @@
 Contributors: andreagodard
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 0.1.1
+Stable tag: 0.1.2
 License: GPLv2 or later
 
 Events and tastings for Club Connection Pro: RSVPs, tickets with club pricing, and a door list.
 
 == Changelog ==
+
+= 0.1.2 =
+* [cce_events_next empty=""] prints nothing when no dates are confirmed, so an events page shows one message instead of two.
 
 = 0.1.1 =
 * Ticket prices are never discounted again by Club Connection Pro's member discount, which applies to products in a tier's discount categories.
