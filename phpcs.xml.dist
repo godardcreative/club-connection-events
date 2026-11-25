@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
-<ruleset name="TLC Events">
-	<description>WordPress Coding Standards for TLC Events.</description>
+<ruleset name="Club Connection Events">
+	<description>WordPress Coding Standards for Club Connection Events.</description>
 
 	<file>.</file>
 
@@ -12,20 +12,22 @@
 	<arg name="colors"/>
 	<arg value="sp"/>
 
-	<rule ref="WordPress">
-		<!-- Divi-era markup in the shortcodes uses inline styles by design. -->
-		<exclude name="WordPress.WP.EnqueuedStylesheetScriptTags"/>
-	</rule>
+	<rule ref="WordPress"/>
 
 	<rule ref="WordPress.WP.I18n">
 		<properties>
-			<property name="text_domain" type="array" value="cce-events"/>
+			<property name="text_domain" type="array">
+				<element value="club-connection-events"/>
+			</property>
 		</properties>
 	</rule>
 
 	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
 		<properties>
-			<property name="prefixes" type="array" value="cce_events,CCE_Events,TLC_EVENTS,cce_"/>
+			<property name="prefixes" type="array">
+				<element value="cce_"/>
+				<element value="CCE_"/>
+			</property>
 		</properties>
 	</rule>
 

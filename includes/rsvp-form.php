@@ -234,7 +234,7 @@ function cce_events_rsvp_box( array $d ) {
 					<p>
 						<label for="<?php echo esc_attr( $uid ); ?>-party"><?php esc_html_e( 'How many people, counting you?', 'club-connection-events' ); ?></label>
 						<select id="<?php echo esc_attr( $uid ); ?>-party" name="cce_rsvp_party">
-							<?php for ( $i = 1; $i <= cce_events_rsvp_max_party(); $i++ ) : ?>
+							<?php for ( $i = 1, $max = cce_events_rsvp_max_party(); $i <= $max; $i++ ) : ?>
 								<option value="<?php echo (int) $i; ?>"><?php echo (int) $i; ?></option>
 							<?php endfor; ?>
 						</select>

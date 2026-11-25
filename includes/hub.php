@@ -45,14 +45,15 @@ function cce_events_hub_is_confirmed( array $d ) {
  * Split upcoming items into Next up and Coming up. Cached per request so
  * both shortcodes agree.
  *
- * @param int $count How many confirmed items go in Next up.
+ * @param int    $count   How many confirmed items go in Next up.
+ * @param string $include 'events' (default) or 'all'. Kept for shortcode compatibility.
  * @return array{next: array[], coming: array[]}
  */
 function cce_events_hub_split( $count = 4, $include = 'events' ) {
 	static $cache = array();
-	$count   = max( 1, absint( $count ) );
-	$include = 'all' === $include ? 'all' : 'events';
-	$key     = $count . '|' . $include;
+	$count        = max( 1, absint( $count ) );
+	$include      = 'all' === $include ? 'all' : 'events';
+	$key          = $count . '|' . $include;
 	if ( isset( $cache[ $key ] ) ) {
 		return $cache[ $key ];
 	}
@@ -207,8 +208,8 @@ function cce_events_coming_shortcode( $atts = array() ) {
 	$filters = array();
 	foreach ( $items as $d ) {
 		$groups[ substr( $d['date'], 0, 7 ) ][] = $d;
-		$g                                       = cce_events_hub_group( $d );
-		$filters[ $g['key'] ]                    = $g['label'];
+		$g                                      = cce_events_hub_group( $d );
+		$filters[ $g['key'] ]                   = $g['label'];
 	}
 	if ( isset( $filters['community'] ) ) { // Community last.
 		$label = $filters['community'];

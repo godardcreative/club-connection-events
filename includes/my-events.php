@@ -236,7 +236,7 @@ function cce_myevents_going_card( array $d, $row ) {
 	$time   = $d['start'] ? date_i18n( 'g:i A', strtotime( '2000-01-01 ' . $d['start'] ) ) : '';
 	$where  = cce_myevents_where( $d );
 	/* translators: %d: number of people. */
-	$who    = sprintf( _n( '%d person', '%d people', max( 1, (int) $row->party ), 'club-connection-events' ), max( 1, (int) $row->party ) );
+	$who = sprintf( _n( '%d person', '%d people', max( 1, (int) $row->party ), 'club-connection-events' ), max( 1, (int) $row->party ) );
 	?>
 	<div class="cce-me-going-item">
 	<a class="cce-me-going-card" href="<?php echo esc_url( $d['url'] ); ?>">

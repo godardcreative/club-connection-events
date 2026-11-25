@@ -163,8 +163,8 @@ function cce_events_door_sort_key( $name ) {
 }
 
 /**
- * Rows for the list: everyone with a live RSVP or ticket, plus anyone
- * checked in, by last name.
+ * Rows for the list: everyone with a live RSVP or ticket, anyone checked
+ * in, and every walk-in, by last name.
  *
  * @param int $occ_id Event Date ID.
  * @return array[] Each: row, club, name, guests, party, ticket, here.
@@ -172,7 +172,9 @@ function cce_events_door_sort_key( $name ) {
 function cce_events_door_rows( $occ_id ) {
 	$out = array();
 	foreach ( cce_events_attendance_for_event( $occ_id ) as $row ) {
-		if ( null === $row->rsvp_at && null === $row->checked_in_at ) {
+		// Cancelled RSVPs and released tickets drop off. Walk-ins stay even when
+		// unticked, since a mis-tap should not make someone vanish.
+		if ( null === $row->rsvp_at && null === $row->checked_in_at && 'door' !== $row->source ) {
 			continue;
 		}
 		$out[] = array(
@@ -453,7 +455,7 @@ function cce_events_door_walkin() {
 		if ( ! is_email( $email ) ) {
 			$email = 'walkin-' . wp_generate_password( 10, false, false ) . '@walk-in.invalid';
 		}
-		$id = cce_events_attendance_record(
+		$id    = cce_events_attendance_record(
 			$occ_id,
 			array(
 				'type'   => 'checkin',

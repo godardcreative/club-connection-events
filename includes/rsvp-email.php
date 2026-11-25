@@ -258,7 +258,7 @@ function cce_events_rsvp_notify_admin( $row_id ) {
 	$c     = cce_events_email_colors();
 	$p     = 'margin:0 0 12px;font-size:15px;line-height:1.6;color:' . $c['text'] . ';';
 
-	$body  = '<p style="' . $p . '">' . sprintf(
+	$body = '<p style="' . $p . '">' . sprintf(
 		/* translators: 1: name, 2: email, 3: party size, 4: event and date. */
 		esc_html__( '%1$s (%2$s) RSVPed for %3$s on %4$s.', 'club-connection-events' ),
 		esc_html( $who ),

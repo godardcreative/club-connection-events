@@ -358,7 +358,7 @@ function cce_events_ticket_box( array $d ) {
 						<?php
 						printf(
 							/* translators: %s: sign-in link. */
-							esc_html__( 'Club member? %s for your price, or sign in at checkout.', 'club-connection-events' ),
+							esc_html__( 'Club member? %s to get your price.', 'club-connection-events' ),
 							'<a href="' . esc_url( wp_login_url( $d['url'] . '#tickets' ) ) . '">' . esc_html__( 'Sign in', 'club-connection-events' ) . '</a>'
 						);
 						?>
@@ -724,6 +724,7 @@ function cce_events_ticket_store_api_message() {
  * Store API add-to-cart: no ticket product.
  *
  * @param WC_Product $product Product being added.
+ * @throws \Automattic\WooCommerce\StoreApi\Exceptions\RouteException When the product is the ticket.
  */
 function cce_events_ticket_store_api_add( $product ) {
 	if ( $product instanceof WC_Product && cce_events_is_ticket_product( $product->get_id() ) && class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {
@@ -736,6 +737,7 @@ add_action( 'woocommerce_store_api_validate_add_to_cart', 'cce_events_ticket_sto
  * Store API checkout: no order with a ticket line.
  *
  * @param WC_Order $order Order being placed.
+ * @throws \Automattic\WooCommerce\StoreApi\Exceptions\RouteException When the order holds a ticket.
  */
 function cce_events_ticket_store_api_checkout( $order ) {
 	if ( ! $order instanceof WC_Order || ! class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {

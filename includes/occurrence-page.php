@@ -111,7 +111,7 @@ function cce_events_render_occurrence_full( array $d, $part = 'all' ) {
 		$where_2 = '';
 	}
 
-	$more     = cce_events_more_dates( $d, 2 );
+	$more = cce_events_more_dates( $d, 2 );
 
 	ob_start();
 	?>

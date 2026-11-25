@@ -464,7 +464,7 @@
 .cce-hub-more-wrap { margin: 24px 0 0 !important; }
 .cce-hub-empty, .cce-hub-none { color: var(--cce-muted); }
 
-/* ---- Walkester for event names in the hub ---- */
+/* ---- Event names in the hub ---- */
 .cce-hub-block-name { font-family: inherit; font-size: 28px; font-weight: 500; color: var(--cce-ink); }
 .cce-hub-row-title { font-family: inherit; font-size: 22px; font-weight: 500; }
 

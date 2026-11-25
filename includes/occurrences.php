@@ -623,7 +623,7 @@ function cce_events_occurrence_schema() {
 		'validFrom'     => get_post_time( 'c', false, $d['id'] ),
 	);
 	if ( 'paid' === $d['admission'] && function_exists( 'cce_events_ticket_price' ) ) {
-		$price          = cce_events_ticket_price( $d['id'] );
+		$price = cce_events_ticket_price( $d['id'] );
 		if ( null !== $price ) {
 			$offer['price'] = number_format( (float) $price, 2, '.', '' );
 		}
