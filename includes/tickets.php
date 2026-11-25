@@ -536,6 +536,27 @@ function cce_events_ticket_set_prices( $cart ) {
 add_action( 'woocommerce_before_calculate_totals', 'cce_events_ticket_set_prices', 20 );
 
 /**
+ * Keep other discounts off the ticket price.
+ *
+ * Club Connection Pro takes its member discount on woocommerce_product_get_price
+ * for any product in a tier's discount categories, and WooCommerce files the
+ * ticket product under the default category, which a tier may include. The
+ * club price is already the member price, so the ticket always reports the
+ * price set above, unfiltered.
+ *
+ * @param mixed      $price   Filtered price.
+ * @param WC_Product $product Product.
+ * @return mixed
+ */
+function cce_events_ticket_keep_price( $price, $product ) {
+	if ( $product instanceof WC_Product && cce_events_is_ticket_product( $product->get_id() ) ) {
+		return $product->get_price( 'edit' );
+	}
+	return $price;
+}
+add_filter( 'woocommerce_product_get_price', 'cce_events_ticket_keep_price', 999, 2 );
+
+/**
  * A ticket line without an event, or for a date that closed or sold out while
  * it sat in the cart, cannot check out.
  */
