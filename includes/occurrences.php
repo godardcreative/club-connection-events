@@ -313,6 +313,9 @@ function cce_events_occurrence_data( $post_id ) {
 	if ( ! $host_id ) {
 		$host_id = cce_events_post_id( get_post_meta( $series_id, 'cce_series_host', true ) );
 	}
+	if ( ! $host_id ) {
+		$host_id = cce_events_default_venue();
+	}
 	$host = cce_events_host_data( $host_id );
 
 	$status = (string) get_post_meta( $post_id, 'cce_occ_status', true );

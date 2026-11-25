@@ -85,7 +85,7 @@
             "name": "cce_occ_host",
             "aria-label": "",
             "type": "post_object",
-            "instructions": "Leave blank until the venue is set. The date shows as a save-the-date until then.",
+            "instructions": "Leave blank to use the event's venue, or the default venue.",
             "required": false,
             "conditional_logic": false,
             "wrapper": {
@@ -415,5 +415,5 @@
     "display_title": "",
     "allow_ai_access": false,
     "ai_description": "",
-    "modified": 1793663141
+    "modified": 1793663142
 }

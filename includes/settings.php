@@ -39,6 +39,16 @@ function cce_events_turnstile_secret_source() {
 }
 
 /**
+ * The venue every Event and date uses unless it names its own. 0 for none.
+ *
+ * @return int Venue (cce_host) ID.
+ */
+function cce_events_default_venue() {
+	$id = absint( get_option( 'cce_events_default_venue', 0 ) );
+	return ( $id && 'cce_host' === get_post_type( $id ) && 'publish' === get_post_status( $id ) ) ? $id : 0;
+}
+
+/**
  * URL of the settings screen.
  *
  * @return string
@@ -70,6 +80,9 @@ function cce_events_settings_save() {
 		wp_die( esc_html__( 'You do not have permission to do that.', 'club-connection-events' ) );
 	}
 	check_admin_referer( 'cce_events_settings', 'cce_events_settings_nonce' );
+
+	$venue = isset( $_POST['cce_events_default_venue'] ) ? absint( $_POST['cce_events_default_venue'] ) : 0;
+	update_option( 'cce_events_default_venue', ( $venue && 'cce_host' === get_post_type( $venue ) ) ? $venue : 0, false );
 
 	$notify = isset( $_POST['cce_events_notify_email'] ) ? sanitize_email( wp_unslash( $_POST['cce_events_notify_email'] ) ) : '';
 	update_option( 'cce_events_notify_email', is_email( $notify ) ? $notify : '', false );
@@ -117,6 +130,33 @@ function cce_events_settings_page() {
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="cce_events_save_settings">
 			<?php wp_nonce_field( 'cce_events_settings', 'cce_events_settings_nonce' ); ?>
+
+			<h2><?php esc_html_e( 'Venue', 'club-connection-events' ); ?></h2>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="cce_events_default_venue"><?php esc_html_e( 'Default venue', 'club-connection-events' ); ?></label></th>
+					<td>
+						<?php
+						$venues = get_posts(
+							array(
+								'post_type'      => 'cce_host',
+								'post_status'    => 'publish',
+								'posts_per_page' => 200,
+								'orderby'        => 'title',
+								'order'          => 'ASC',
+							)
+						);
+						?>
+						<select id="cce_events_default_venue" name="cce_events_default_venue">
+							<option value="0"><?php esc_html_e( 'None', 'club-connection-events' ); ?></option>
+							<?php foreach ( $venues as $v ) : ?>
+								<option value="<?php echo (int) $v->ID; ?>"<?php selected( cce_events_default_venue(), $v->ID ); ?>><?php echo esc_html( get_the_title( $v ) ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<p class="description"><?php esc_html_e( 'Used for every Event and date that does not name a venue of its own. Pick a venue on an Event or date only when it happens somewhere else.', 'club-connection-events' ); ?></p>
+					</td>
+				</tr>
+			</table>
 
 			<h2><?php esc_html_e( 'Notices', 'club-connection-events' ); ?></h2>
 			<table class="form-table" role="presentation">

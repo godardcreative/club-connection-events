@@ -146,7 +146,7 @@
             "name": "cce_series_host",
             "aria-label": "",
             "type": "post_object",
-            "instructions": "Leave blank when the location changes.",
+            "instructions": "Leave blank to use the default venue from Events > Settings.",
             "required": false,
             "conditional_logic": false,
             "wrapper": {
@@ -232,5 +232,5 @@
     "display_title": "",
     "allow_ai_access": false,
     "ai_description": "",
-    "modified": 1793663142
+    "modified": 1793663143
 }
