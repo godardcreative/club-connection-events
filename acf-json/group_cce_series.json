@@ -1,11 +1,11 @@
 {
-    "key": "group_tlc_series",
+    "key": "group_cce_series",
     "title": "Recurring series",
     "fields": [
         {
-            "key": "field_tlc_is_series",
+            "key": "field_cce_is_series",
             "label": "This is a recurring series",
-            "name": "tlc_is_series",
+            "name": "cce_is_series",
             "aria-label": "",
             "type": "true_false",
             "instructions": "Turn on for Sip & Mingle, Coffee & Convo, and anything else that repeats. Its dates are added under Events > Event Dates.",
@@ -23,9 +23,9 @@
             "ui_off_text": ""
         },
         {
-            "key": "field_tlc_series_page",
+            "key": "field_cce_series_page",
             "label": "Series page",
-            "name": "tlc_series_page",
+            "name": "cce_series_page",
             "aria-label": "",
             "type": "post_object",
             "instructions": "The page people visit for this series, e.g. Events > Sip & Mingle. Dates then live under that page, and this event's own address forwards to it.",
@@ -33,7 +33,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_is_series",
+                        "field": "field_cce_is_series",
                         "operator": "==",
                         "value": "1"
                     }
@@ -55,9 +55,9 @@
             "bidirectional_target": []
         },
         {
-            "key": "field_tlc_series_summary",
+            "key": "field_cce_series_summary",
             "label": "Card summary",
-            "name": "tlc_series_summary",
+            "name": "cce_series_summary",
             "aria-label": "",
             "type": "textarea",
             "instructions": "One or two sentences shown on event cards.",
@@ -65,7 +65,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_is_series",
+                        "field": "field_cce_is_series",
                         "operator": "==",
                         "value": "1"
                     }
@@ -83,9 +83,9 @@
             "placeholder": ""
         },
         {
-            "key": "field_tlc_series_schedule_note",
+            "key": "field_cce_series_schedule_note",
             "label": "Run of the evening",
-            "name": "tlc_series_schedule_note",
+            "name": "cce_series_schedule_note",
             "aria-label": "",
             "type": "text",
             "instructions": "Shown under the time on each date page.",
@@ -93,7 +93,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_is_series",
+                        "field": "field_cce_is_series",
                         "operator": "==",
                         "value": "1"
                     }
@@ -111,9 +111,9 @@
             "append": ""
         },
         {
-            "key": "field_tlc_series_rsvp_form",
+            "key": "field_cce_series_rsvp_form",
             "label": "RSVP form ID",
-            "name": "tlc_series_rsvp_form",
+            "name": "cce_series_rsvp_form",
             "aria-label": "",
             "type": "number",
             "instructions": "The Fluent Forms form shown on each date page (Sip & Mingle is 4, Coffee & Convo is 5). Leave blank for no form.",
@@ -121,7 +121,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_is_series",
+                        "field": "field_cce_is_series",
                         "operator": "==",
                         "value": "1"
                     }
@@ -141,9 +141,9 @@
             "append": ""
         },
         {
-            "key": "field_tlc_series_cadence",
+            "key": "field_cce_series_cadence",
             "label": "Rhythm",
-            "name": "tlc_series_cadence",
+            "name": "cce_series_cadence",
             "aria-label": "",
             "type": "text",
             "instructions": "Describes the rhythm only. Real dates come from Event Dates.",
@@ -151,7 +151,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_is_series",
+                        "field": "field_cce_is_series",
                         "operator": "==",
                         "value": "1"
                     }
@@ -169,9 +169,9 @@
             "append": ""
         },
         {
-            "key": "field_tlc_series_start",
+            "key": "field_cce_series_start",
             "label": "Usual start time",
-            "name": "tlc_series_start",
+            "name": "cce_series_start",
             "aria-label": "",
             "type": "time_picker",
             "instructions": "",
@@ -179,7 +179,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_is_series",
+                        "field": "field_cce_is_series",
                         "operator": "==",
                         "value": "1"
                     }
@@ -194,9 +194,9 @@
             "return_format": "H:i"
         },
         {
-            "key": "field_tlc_series_end",
+            "key": "field_cce_series_end",
             "label": "Usual end time",
-            "name": "tlc_series_end",
+            "name": "cce_series_end",
             "aria-label": "",
             "type": "time_picker",
             "instructions": "",
@@ -204,7 +204,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_is_series",
+                        "field": "field_cce_is_series",
                         "operator": "==",
                         "value": "1"
                     }
@@ -219,9 +219,9 @@
             "return_format": "H:i"
         },
         {
-            "key": "field_tlc_series_host",
+            "key": "field_cce_series_host",
             "label": "Usual host",
-            "name": "tlc_series_host",
+            "name": "cce_series_host",
             "aria-label": "",
             "type": "post_object",
             "instructions": "Leave blank when the location rotates.",
@@ -229,7 +229,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_is_series",
+                        "field": "field_cce_is_series",
                         "operator": "==",
                         "value": "1"
                     }
@@ -241,7 +241,7 @@
                 "id": ""
             },
             "post_type": [
-                "tlc_host"
+                "cce_host"
             ],
             "return_format": "id",
             "allow_null": 1,
@@ -251,9 +251,9 @@
             "bidirectional_target": []
         },
         {
-            "key": "field_tlc_series_ticket_price",
+            "key": "field_cce_series_ticket_price",
             "label": "Default ticket price",
-            "name": "tlc_series_ticket_price",
+            "name": "cce_series_ticket_price",
             "aria-label": "",
             "type": "number",
             "instructions": "Used when a dated event in this series is set to Paid ticket and has no price of its own.",
@@ -261,7 +261,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_is_series",
+                        "field": "field_cce_is_series",
                         "operator": "==",
                         "value": "1"
                     }
@@ -287,7 +287,7 @@
             {
                 "param": "post_type",
                 "operator": "==",
-                "value": "event"
+                "value": "cce_event"
             }
         ]
     ],

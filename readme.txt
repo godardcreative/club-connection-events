@@ -18,17 +18,17 @@ FluentCommunity Events space feed under the submitting member's name.
 
 Shortcodes:
 
-* `[tlc_event_form]` — submission form, with private-link editing
-* `[tlc_event_calendar]` — the calendar, `show="upcoming"` or `show="all"`
-* `[tlc_my_events]` — a logged-in member's own submissions
+* `[cce_event_form]` — submission form, with private-link editing
+* `[cce_event_calendar]` — the calendar, `show="upcoming"` or `show="all"`
+* `[cce_my_events]` — a logged-in member's own submissions
 
 == Installation ==
 
 1. Upload to `wp-content/plugins/` and activate.
-2. Add `define( 'TLC_TURNSTILE_SECRET_KEY', '...' );` to `wp-config.php`.
+2. Add `define( 'CCE_TURNSTILE_SECRET_KEY', '...' );` to `wp-config.php`.
 3. Place the shortcodes on their pages.
 
 == Changelog ==
 
 = 1.0.0 =
-* Initial repository commit. Migrated out of the tlc-child theme.
+* Initial repository commit. Migrated out of the cce-child theme.

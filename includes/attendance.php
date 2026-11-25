@@ -12,33 +12,33 @@
  *
  * Times are stored in UTC.
  *
- * @package TLC_Events
+ * @package CCE_Events
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TLC_EVENTS_ATTENDANCE_DB', '3' );
+define( 'CCE_EVENTS_ATTENDANCE_DB', '3' );
 
 /**
  * Table name.
  *
  * @return string
  */
-function tlc_events_attendance_table() {
+function cce_events_attendance_table() {
 	global $wpdb;
-	return $wpdb->prefix . 'tlc_attendance';
+	return $wpdb->prefix . 'cce_attendance';
 }
 
 /**
  * Create or update the table.
  */
-function tlc_events_attendance_install() {
+function cce_events_attendance_install() {
 	global $wpdb;
 	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
-	$table   = tlc_events_attendance_table();
+	$table   = cce_events_attendance_table();
 	$charset = $wpdb->get_charset_collate();
 
 	dbDelta(
@@ -69,28 +69,28 @@ function tlc_events_attendance_install() {
 		) {$charset};"
 	);
 
-	update_option( 'tlc_events_attendance_db', TLC_EVENTS_ATTENDANCE_DB, false );
+	update_option( 'cce_events_attendance_db', CCE_EVENTS_ATTENDANCE_DB, false );
 }
 
 /**
  * Install on first load after an update (plugin uploads skip activation).
  */
-function tlc_events_attendance_maybe_install() {
-	if ( get_option( 'tlc_events_attendance_db' ) !== TLC_EVENTS_ATTENDANCE_DB ) {
-		tlc_events_attendance_install();
+function cce_events_attendance_maybe_install() {
+	if ( get_option( 'cce_events_attendance_db' ) !== CCE_EVENTS_ATTENDANCE_DB ) {
+		cce_events_attendance_install();
 	}
 }
-add_action( 'init', 'tlc_events_attendance_maybe_install', 5 );
+add_action( 'init', 'cce_events_attendance_maybe_install', 5 );
 
 /**
  * Record an RSVP or a check-in.
  *
- * @param int   $event_id Event Date (tlc_occurrence) or one-off event ID.
+ * @param int   $event_id Event Date (cce_event_date) or one-off event ID.
  * @param array $a        type ('rsvp'|'checkin'), email, name, user_id, party,
  *                        at (UTC mysql datetime), entry_id, ask_offer, shared, source.
  * @return int Row ID, 0 when nothing was recorded.
  */
-function tlc_events_attendance_record( $event_id, array $a ) {
+function cce_events_attendance_record( $event_id, array $a ) {
 	global $wpdb;
 
 	$event_id = absint( $event_id );
@@ -99,7 +99,7 @@ function tlc_events_attendance_record( $event_id, array $a ) {
 		return 0;
 	}
 
-	$table   = tlc_events_attendance_table();
+	$table   = cce_events_attendance_table();
 	$type    = isset( $a['type'] ) && 'checkin' === $a['type'] ? 'checkin' : 'rsvp';
 	$user_id = isset( $a['user_id'] ) ? absint( $a['user_id'] ) : 0;
 	if ( ! $user_id ) {
@@ -158,9 +158,9 @@ function tlc_events_attendance_record( $event_id, array $a ) {
  * @param int $id Row ID.
  * @return object|null
  */
-function tlc_events_attendance_get( $id ) {
+function cce_events_attendance_get( $id ) {
 	global $wpdb;
-	$table = tlc_events_attendance_table();
+	$table = cce_events_attendance_table();
 	return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", absint( $id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 }
 
@@ -170,9 +170,9 @@ function tlc_events_attendance_get( $id ) {
  * @param int $user_id User ID.
  * @return object[]
  */
-function tlc_events_attendance_for_user( $user_id ) {
+function cce_events_attendance_for_user( $user_id ) {
 	global $wpdb;
-	$table = tlc_events_attendance_table();
+	$table = cce_events_attendance_table();
 	return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d ORDER BY COALESCE(checked_in_at, rsvp_at) DESC", absint( $user_id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 }
 
@@ -182,9 +182,9 @@ function tlc_events_attendance_for_user( $user_id ) {
  * @param int $event_id Event ID.
  * @return object[]
  */
-function tlc_events_attendance_for_event( $event_id ) {
+function cce_events_attendance_for_event( $event_id ) {
 	global $wpdb;
-	$table = tlc_events_attendance_table();
+	$table = cce_events_attendance_table();
 	return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE event_id = %d ORDER BY name ASC", absint( $event_id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 }
 
@@ -193,16 +193,16 @@ function tlc_events_attendance_for_event( $event_id ) {
  *
  * @param int $user_id New user ID.
  */
-function tlc_events_attendance_link_new_user( $user_id ) {
+function cce_events_attendance_link_new_user( $user_id ) {
 	global $wpdb;
 	$user = get_userdata( $user_id );
 	if ( ! $user || ! $user->user_email ) {
 		return;
 	}
-	$table = tlc_events_attendance_table();
+	$table = cce_events_attendance_table();
 	$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET user_id = %d WHERE user_id = 0 AND email = %s", (int) $user_id, strtolower( $user->user_email ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 }
-add_action( 'user_register', 'tlc_events_attendance_link_new_user', 20 );
+add_action( 'user_register', 'cce_events_attendance_link_new_user', 20 );
 
 /*
  * Matching a form entry to an event.
@@ -213,8 +213,8 @@ add_action( 'user_register', 'tlc_events_attendance_link_new_user', 20 );
  *
  * @return int
  */
-function tlc_events_checkin_form_id() {
-	return (int) apply_filters( 'tlc_events_checkin_form_id', 7 );
+function cce_events_checkin_form_id() {
+	return (int) apply_filters( 'cce_events_checkin_form_id', 7 );
 }
 
 /**
@@ -224,7 +224,7 @@ function tlc_events_checkin_form_id() {
  * @param int $timestamp Unix time of the check-in.
  * @return int Event ID, 0 when nothing was on.
  */
-function tlc_events_checkin_event_for( $timestamp ) {
+function cce_events_checkin_event_for( $timestamp ) {
 	$tz   = wp_timezone();
 	$day  = ( new DateTime( '@' . (int) $timestamp ) )->setTimezone( $tz );
 	$keys = array( $day->format( 'Ymd' ), $day->format( 'Y-m-d' ) );
@@ -233,14 +233,14 @@ function tlc_events_checkin_event_for( $timestamp ) {
 
 	$occ_ids = get_posts(
 		array(
-			'post_type'          => 'tlc_occurrence',
+			'post_type'          => 'cce_event_date',
 			'post_status'        => 'publish',
 			'posts_per_page'     => 10,
 			'fields'             => 'ids',
 			'ignore_custom_sort' => true,
 			'meta_query'         => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 				array(
-					'key'     => 'tlc_occ_date',
+					'key'     => 'cce_occ_date',
 					'value'   => $keys,
 					'compare' => 'IN',
 				),
@@ -248,7 +248,7 @@ function tlc_events_checkin_event_for( $timestamp ) {
 		)
 	);
 	foreach ( $occ_ids as $id ) {
-		$d = tlc_events_occurrence_data( $id );
+		$d = cce_events_occurrence_data( $id );
 		if ( $d && 'cancelled' !== $d['status'] ) {
 			$candidates[ $id ] = $d['start'] ? $d['start'] : '12:00';
 		}
@@ -257,7 +257,7 @@ function tlc_events_checkin_event_for( $timestamp ) {
 	if ( ! $candidates ) {
 		$event_ids = get_posts(
 			array(
-				'post_type'          => 'event',
+				'post_type'          => 'cce_event',
 				'post_status'        => 'publish',
 				'posts_per_page'     => 10,
 				'fields'             => 'ids',
@@ -272,8 +272,8 @@ function tlc_events_checkin_event_for( $timestamp ) {
 			)
 		);
 		foreach ( $event_ids as $id ) {
-			if ( ! tlc_events_is_series( $id ) ) {
-				$time               = tlc_events_normalize_time( get_post_meta( $id, 'event_time', true ) );
+			if ( ! cce_events_is_series( $id ) ) {
+				$time               = cce_events_normalize_time( get_post_meta( $id, 'event_time', true ) );
 				$candidates[ $id ] = $time ? $time : '12:00';
 			}
 		}
@@ -294,7 +294,7 @@ function tlc_events_checkin_event_for( $timestamp ) {
 		}
 	}
 
-	return (int) apply_filters( 'tlc_events_checkin_event', $best, $timestamp );
+	return (int) apply_filters( 'cce_events_checkin_event', $best, $timestamp );
 }
 
 /**
@@ -306,33 +306,33 @@ function tlc_events_checkin_event_for( $timestamp ) {
  * @param int    $timestamp Unix time of the RSVP.
  * @return int Event Date ID, 0 when none.
  */
-function tlc_events_rsvp_event_for( $form_id, $embed_id, $timestamp ) {
-	if ( $embed_id && 'tlc_occurrence' === get_post_type( $embed_id ) ) {
+function cce_events_rsvp_event_for( $form_id, $embed_id, $timestamp ) {
+	if ( $embed_id && 'cce_event_date' === get_post_type( $embed_id ) ) {
 		return (int) $embed_id;
 	}
 
 	$day = ( new DateTime( '@' . (int) $timestamp ) )->setTimezone( wp_timezone() )->format( 'Ymd' );
-	foreach ( tlc_events_series_ids() as $series_id ) {
-		if ( absint( get_post_meta( $series_id, 'tlc_series_rsvp_form', true ) ) !== (int) $form_id ) {
+	foreach ( cce_events_series_ids() as $series_id ) {
+		if ( absint( get_post_meta( $series_id, 'cce_series_rsvp_form', true ) ) !== (int) $form_id ) {
 			continue;
 		}
 		$next = get_posts(
 			array(
-				'post_type'          => 'tlc_occurrence',
+				'post_type'          => 'cce_event_date',
 				'post_status'        => 'publish',
 				'posts_per_page'     => 1,
 				'fields'             => 'ids',
 				'ignore_custom_sort' => true,
-				'meta_key'           => 'tlc_occ_date', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_key'           => 'cce_occ_date', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 				'orderby'            => 'meta_value',
 				'order'              => 'ASC',
 				'meta_query'         => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 					array(
-						'key'   => 'tlc_occ_series',
+						'key'   => 'cce_occ_series',
 						'value' => (string) $series_id,
 					),
 					array(
-						'key'     => 'tlc_occ_date',
+						'key'     => 'cce_occ_date',
 						'value'   => $day,
 						'compare' => '>=',
 					),
@@ -342,8 +342,8 @@ function tlc_events_rsvp_event_for( $form_id, $embed_id, $timestamp ) {
 		if ( $next ) {
 			// Only the coming date counts. A series-page RSVP from months before
 			// the first Event Date existed belongs to a gathering with no record.
-			$next_day = tlc_events_normalize_date( get_post_meta( $next[0], 'tlc_occ_date', true ) );
-			$window   = (int) apply_filters( 'tlc_events_rsvp_window_days', 35 );
+			$next_day = cce_events_normalize_date( get_post_meta( $next[0], 'cce_occ_date', true ) );
+			$window   = (int) apply_filters( 'cce_events_rsvp_window_days', 35 );
 			if ( $next_day && strtotime( $next_day . ' 23:59:59' ) - (int) $timestamp <= $window * DAY_IN_SECONDS ) {
 				return (int) $next[0];
 			}
@@ -358,7 +358,7 @@ function tlc_events_rsvp_event_for( $form_id, $embed_id, $timestamp ) {
  * @param array $r Response data.
  * @return array email, name, party.
  */
-function tlc_events_attendance_person( array $r ) {
+function cce_events_attendance_person( array $r ) {
 	$first = isset( $r['names']['first_name'] ) ? $r['names']['first_name'] : '';
 	$last  = isset( $r['names']['last_name'] ) ? $r['names']['last_name'] : '';
 	return array(
@@ -379,17 +379,17 @@ function tlc_events_attendance_person( array $r ) {
  * @param string $source    'form' live, 'backfill' from history.
  * @return int Row ID, 0 when the entry is not an RSVP or check-in, or matched no event.
  */
-function tlc_events_attendance_from_entry( $entry_id, $form_id, array $r, $user_id, $timestamp, $source ) {
+function cce_events_attendance_from_entry( $entry_id, $form_id, array $r, $user_id, $timestamp, $source ) {
 	$form_id = (int) $form_id;
-	$person  = tlc_events_attendance_person( $r );
+	$person  = cce_events_attendance_person( $r );
 	$at      = gmdate( 'Y-m-d H:i:s', (int) $timestamp );
 
-	if ( tlc_events_checkin_form_id() === $form_id ) {
-		$event_id = tlc_events_checkin_event_for( $timestamp );
-		$fields   = tlc_events_checkin_fields();
+	if ( cce_events_checkin_form_id() === $form_id ) {
+		$event_id = cce_events_checkin_event_for( $timestamp );
+		$fields   = cce_events_checkin_fields();
 		$ask      = isset( $r[ $fields['ask_offer'] ] ) ? (string) $r[ $fields['ask_offer'] ] : '';
 		$shared   = ! empty( $r[ $fields['share'] ] );
-		return tlc_events_attendance_record(
+		return cce_events_attendance_record(
 			$event_id,
 			array(
 				'type'      => 'checkin',
@@ -405,10 +405,10 @@ function tlc_events_attendance_from_entry( $entry_id, $form_id, array $r, $user_
 		);
 	}
 
-	if ( in_array( $form_id, tlc_events_rsvp_form_ids(), true ) ) {
+	if ( in_array( $form_id, cce_events_rsvp_form_ids(), true ) ) {
 		$embed    = isset( $r['__fluent_form_embded_post_id'] ) ? absint( $r['__fluent_form_embded_post_id'] ) : 0;
-		$event_id = tlc_events_rsvp_event_for( $form_id, $embed, $timestamp );
-		return tlc_events_attendance_record(
+		$event_id = cce_events_rsvp_event_for( $form_id, $embed, $timestamp );
+		return cce_events_attendance_record(
 			$event_id,
 			array(
 				'type'     => 'rsvp',
@@ -433,14 +433,14 @@ function tlc_events_attendance_from_entry( $entry_id, $form_id, array $r, $user_
  * @param array $form_data Submitted data.
  * @param mixed $form      Form object.
  */
-function tlc_events_attendance_on_submission( $entry_id, $form_data, $form ) {
+function cce_events_attendance_on_submission( $entry_id, $form_data, $form ) {
 	$form_id = is_object( $form ) && isset( $form->id ) ? absint( $form->id ) : 0;
 	if ( ! $form_id || ! is_array( $form_data ) ) {
 		return;
 	}
-	$row_id = tlc_events_attendance_from_entry( $entry_id, $form_id, $form_data, get_current_user_id(), time(), 'form' );
+	$row_id = cce_events_attendance_from_entry( $entry_id, $form_id, $form_data, get_current_user_id(), time(), 'form' );
 
-	if ( $row_id && tlc_events_checkin_form_id() === $form_id ) {
+	if ( $row_id && cce_events_checkin_form_id() === $form_id ) {
 		/**
 		 * A check-in was recorded.
 		 *
@@ -448,28 +448,28 @@ function tlc_events_attendance_on_submission( $entry_id, $form_data, $form ) {
 		 * @param array $form_data Submitted data.
 		 * @param int   $user_id   Submitting user, 0 for a guest.
 		 */
-		do_action( 'tlc_events/checked_in', $row_id, $form_data, get_current_user_id() );
+		do_action( 'cce_events/checked_in', $row_id, $form_data, get_current_user_id() );
 	}
 }
-add_action( 'fluentform/submission_inserted', 'tlc_events_attendance_on_submission', 30, 3 );
+add_action( 'fluentform/submission_inserted', 'cce_events_attendance_on_submission', 30, 3 );
 
 /**
  * One-time backfill from past Fluent Forms entries, in batches, on admin loads.
  */
-function tlc_events_attendance_backfill() {
-	if ( get_option( 'tlc_events_attendance_backfilled' ) || ! current_user_can( 'manage_options' ) ) {
+function cce_events_attendance_backfill() {
+	if ( get_option( 'cce_events_attendance_backfilled' ) || ! current_user_can( 'manage_options' ) ) {
 		return;
 	}
 	global $wpdb;
 
-	$forms = array_merge( array( tlc_events_checkin_form_id() ), tlc_events_rsvp_form_ids() );
+	$forms = array_merge( array( cce_events_checkin_form_id() ), cce_events_rsvp_form_ids() );
 	$forms = array_values( array_filter( array_unique( array_map( 'absint', $forms ) ) ) );
 	if ( ! $forms ) {
 		return;
 	}
 
 	$table   = $wpdb->prefix . 'fluentform_submissions';
-	$after   = absint( get_option( 'tlc_events_attendance_backfill_cursor', 0 ) );
+	$after   = absint( get_option( 'cce_events_attendance_backfill_cursor', 0 ) );
 	$holders = implode( ',', array_fill( 0, count( $forms ), '%d' ) );
 	$rows    = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$wpdb->prepare(
@@ -479,7 +479,7 @@ function tlc_events_attendance_backfill() {
 	);
 
 	if ( ! $rows ) {
-		update_option( 'tlc_events_attendance_backfilled', gmdate( 'c' ), false );
+		update_option( 'cce_events_attendance_backfilled', gmdate( 'c' ), false );
 		return;
 	}
 
@@ -492,10 +492,10 @@ function tlc_events_attendance_backfill() {
 			} catch ( Exception $e ) {
 				$ts = strtotime( $row->created_at );
 			}
-			tlc_events_attendance_from_entry( (int) $row->id, (int) $row->form_id, $r, (int) $row->user_id, $ts, 'backfill' );
+			cce_events_attendance_from_entry( (int) $row->id, (int) $row->form_id, $r, (int) $row->user_id, $ts, 'backfill' );
 		}
 		$after = (int) $row->id;
 	}
-	update_option( 'tlc_events_attendance_backfill_cursor', $after, false );
+	update_option( 'cce_events_attendance_backfill_cursor', $after, false );
 }
-add_action( 'admin_init', 'tlc_events_attendance_backfill' );
+add_action( 'admin_init', 'cce_events_attendance_backfill' );

@@ -19,7 +19,7 @@
  *
  * Paid tickets are out of scope: a WooCommerce refund releases the seat.
  *
- * @package TLC_Events
+ * @package CCE_Events
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -33,8 +33,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @param string $email    Email on the entry.
  * @return string
  */
-function tlc_events_cancel_key( $entry_id, $email ) {
-	return substr( hash_hmac( 'sha256', 'tlc-rsvp-cancel|' . absint( $entry_id ) . '|' . strtolower( trim( (string) $email ) ), wp_salt( 'auth' ) ), 0, 32 );
+function cce_events_cancel_key( $entry_id, $email ) {
+	return substr( hash_hmac( 'sha256', 'cce-rsvp-cancel|' . absint( $entry_id ) . '|' . strtolower( trim( (string) $email ) ), wp_salt( 'auth' ) ), 0, 32 );
 }
 
 /**
@@ -44,11 +44,11 @@ function tlc_events_cancel_key( $entry_id, $email ) {
  * @param string $email    Email on the entry.
  * @return string
  */
-function tlc_events_cancel_url( $entry_id, $email ) {
+function cce_events_cancel_url( $entry_id, $email ) {
 	return add_query_arg(
 		array(
-			'tlc_rsvp_cancel' => absint( $entry_id ),
-			'k'               => tlc_events_cancel_key( $entry_id, $email ),
+			'cce_rsvp_cancel' => absint( $entry_id ),
+			'k'               => cce_events_cancel_key( $entry_id, $email ),
 		),
 		home_url( '/' )
 	);
@@ -60,11 +60,11 @@ function tlc_events_cancel_url( $entry_id, $email ) {
  * @param int $entry_id Fluent Forms entry ID.
  * @return array|null id, form_id, status, email, name, first, occ_id, source_url, created_at.
  */
-function tlc_events_cancel_entry( $entry_id ) {
+function cce_events_cancel_entry( $entry_id ) {
 	global $wpdb;
 	$table = $wpdb->prefix . 'fluentform_submissions';
 	$row   = $wpdb->get_row( $wpdb->prepare( "SELECT id, form_id, status, response, source_url, created_at FROM {$table} WHERE id = %d", absint( $entry_id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	if ( ! $row || ! in_array( (int) $row->form_id, tlc_events_rsvp_form_ids(), true ) ) {
+	if ( ! $row || ! in_array( (int) $row->form_id, cce_events_rsvp_form_ids(), true ) ) {
 		return null;
 	}
 
@@ -74,10 +74,10 @@ function tlc_events_cancel_entry( $entry_id ) {
 	$last  = isset( $r['names']['last_name'] ) ? sanitize_text_field( $r['names']['last_name'] ) : '';
 	$embed = isset( $r['__fluent_form_embded_post_id'] ) ? absint( $r['__fluent_form_embded_post_id'] ) : 0;
 
-	$occ_id = ( $embed && 'tlc_occurrence' === get_post_type( $embed ) ) ? $embed : 0;
+	$occ_id = ( $embed && 'cce_event_date' === get_post_type( $embed ) ) ? $embed : 0;
 	if ( ! $occ_id ) {
 		// RSVPs sent from a series page were matched to a date when recorded.
-		$table_a = tlc_events_attendance_table();
+		$table_a = cce_events_attendance_table();
 		$occ_id  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT event_id FROM {$table_a} WHERE rsvp_entry_id = %d LIMIT 1", (int) $row->id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
@@ -100,8 +100,8 @@ function tlc_events_cancel_entry( $entry_id ) {
  * @param int $occ_id Event Date ID.
  * @return bool
  */
-function tlc_events_cancel_is_upcoming( $occ_id ) {
-	$d = $occ_id ? tlc_events_occurrence_data( $occ_id ) : null;
+function cce_events_cancel_is_upcoming( $occ_id ) {
+	$d = $occ_id ? cce_events_occurrence_data( $occ_id ) : null;
 	return $d && $d['date'] >= current_time( 'Y-m-d' );
 }
 
@@ -112,13 +112,13 @@ function tlc_events_cancel_is_upcoming( $occ_id ) {
  * @param array $args     by ('link'|'member'|'admin'), trash (bool, trash the entry).
  * @return array|WP_Error The entry, on success.
  */
-function tlc_events_cancel_rsvp( $entry_id, array $args = array() ) {
+function cce_events_cancel_rsvp( $entry_id, array $args = array() ) {
 	global $wpdb;
 
 	$args  = wp_parse_args( $args, array( 'by' => 'link', 'trash' => true ) );
-	$entry = tlc_events_cancel_entry( $entry_id );
+	$entry = cce_events_cancel_entry( $entry_id );
 	if ( ! $entry ) {
-		return new WP_Error( 'tlc_cancel_missing', __( 'RSVP not found.', 'tlc-events' ) );
+		return new WP_Error( 'cce_cancel_missing', __( 'RSVP not found.', 'club-connection-events' ) );
 	}
 
 	$ids = array( $entry['id'] );
@@ -143,7 +143,7 @@ function tlc_events_cancel_rsvp( $entry_id, array $args = array() ) {
 	}
 
 	// Attendance: clear the RSVP, keep the row. Check-ins and paid tickets stay.
-	$table_a = tlc_events_attendance_table();
+	$table_a = cce_events_attendance_table();
 	$in      = implode( ',', array_map( 'intval', $ids ) );
 	$where   = $entry['occ_id']
 		? $wpdb->prepare( "( rsvp_entry_id IN ({$in}) OR ( event_id = %d AND email = %s ) )", $entry['occ_id'], $entry['email'] ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -156,7 +156,7 @@ function tlc_events_cancel_rsvp( $entry_id, array $args = array() ) {
 	 * @param array  $entry The entry (id, email, name, occ_id, ...).
 	 * @param string $by    link, member or admin.
 	 */
-	do_action( 'tlc_events_rsvp_cancelled', $entry, $args['by'] );
+	do_action( 'cce_events_rsvp_cancelled', $entry, $args['by'] );
 
 	return $entry;
 }
@@ -167,22 +167,22 @@ function tlc_events_cancel_rsvp( $entry_id, array $args = array() ) {
  * @param array  $entry The entry.
  * @param string $by    Who cancelled.
  */
-function tlc_events_cancel_notify( $entry, $by ) {
-	if ( 'admin' === $by || ! apply_filters( 'tlc_events_cancel_notify', true, $entry ) ) {
+function cce_events_cancel_notify( $entry, $by ) {
+	if ( 'admin' === $by || ! apply_filters( 'cce_events_cancel_notify', true, $entry ) ) {
 		return;
 	}
-	$d    = $entry['occ_id'] ? tlc_events_occurrence_data( $entry['occ_id'] ) : null;
-	$what = $d ? $d['series_title'] . ', ' . date_i18n( 'M j', strtotime( $d['date'] . ' 12:00:00' ) ) : __( 'an event', 'tlc-events' );
+	$d    = $entry['occ_id'] ? cce_events_occurrence_data( $entry['occ_id'] ) : null;
+	$what = $d ? $d['series_title'] . ', ' . date_i18n( 'M j', strtotime( $d['date'] . ' 12:00:00' ) ) : __( 'an event', 'club-connection-events' );
 	$who  = $entry['name'] ? $entry['name'] : $entry['email'];
-	$to   = apply_filters( 'tlc_events_cancel_notify_to', 'hello@tlcsoco.com', $entry );
+	$to   = apply_filters( 'cce_events_cancel_notify_to', 'hello@tlcsoco.com', $entry );
 
-	$subject = wp_specialchars_decode( html_entity_decode( sprintf( /* translators: 1: name, 2: event. */ __( 'RSVP cancelled: %1$s, %2$s', 'tlc-events' ), $who, $what ), ENT_QUOTES, 'UTF-8' ), ENT_QUOTES );
+	$subject = wp_specialchars_decode( html_entity_decode( sprintf( /* translators: 1: name, 2: event. */ __( 'RSVP cancelled: %1$s, %2$s', 'club-connection-events' ), $who, $what ), ENT_QUOTES, 'UTF-8' ), ENT_QUOTES );
 	$html    = '<p style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#2A2A01;">'
-		. sprintf( /* translators: 1: name, 2: email, 3: event. */ esc_html__( '%1$s (%2$s) cancelled her RSVP for %3$s from the link on the site. She is off the RSVP list.', 'tlc-events' ), esc_html( $who ), esc_html( $entry['email'] ), esc_html( $what ) )
+		. sprintf( /* translators: 1: name, 2: email, 3: event. */ esc_html__( '%1$s (%2$s) cancelled her RSVP for %3$s from the link on the site. She is off the RSVP list.', 'club-connection-events' ), esc_html( $who ), esc_html( $entry['email'] ), esc_html( $what ) )
 		. '</p>';
-	tlc_events_rsvp_send( $to, $subject, $html );
+	cce_events_rsvp_send( $to, $subject, $html );
 }
-add_action( 'tlc_events_rsvp_cancelled', 'tlc_events_cancel_notify', 10, 2 );
+add_action( 'cce_events_rsvp_cancelled', 'cce_events_cancel_notify', 10, 2 );
 
 /**
  * Fluent Forms admin: trashing an RSVP entry cancels it; restoring puts it back.
@@ -190,23 +190,23 @@ add_action( 'tlc_events_rsvp_cancelled', 'tlc_events_cancel_notify', 10, 2 );
  * @param int    $entry_id Entry ID.
  * @param string $status   New status.
  */
-function tlc_events_cancel_on_status( $entry_id, $status ) {
+function cce_events_cancel_on_status( $entry_id, $status ) {
 	global $wpdb;
 	if ( 'trashed' === $status ) {
-		tlc_events_cancel_rsvp( $entry_id, array( 'by' => 'admin', 'trash' => false ) );
+		cce_events_cancel_rsvp( $entry_id, array( 'by' => 'admin', 'trash' => false ) );
 		return;
 	}
 	if ( ! in_array( $status, array( 'read', 'unread', 'restore', 'restored' ), true ) ) {
 		return;
 	}
-	$entry = tlc_events_cancel_entry( $entry_id );
+	$entry = cce_events_cancel_entry( $entry_id );
 	if ( ! $entry ) {
 		return;
 	}
-	$table_a = tlc_events_attendance_table();
+	$table_a = cce_events_attendance_table();
 	$wpdb->query( $wpdb->prepare( "UPDATE {$table_a} SET rsvp_at = %s, cancelled_at = NULL, updated_at = %s WHERE rsvp_entry_id = %d AND cancelled_at IS NOT NULL", get_gmt_from_date( $entry['created_at'] ), current_time( 'mysql', true ), $entry['id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 }
-add_action( 'fluentform/after_submission_status_update', 'tlc_events_cancel_on_status', 10, 2 );
+add_action( 'fluentform/after_submission_status_update', 'cce_events_cancel_on_status', 10, 2 );
 
 /**
  * Fluent Forms admin: deleting RSVP entries cancels them too.
@@ -214,21 +214,21 @@ add_action( 'fluentform/after_submission_status_update', 'tlc_events_cancel_on_s
  * @param int[] $ids     Entry IDs.
  * @param int   $form_id Form ID.
  */
-function tlc_events_cancel_on_delete( $ids, $form_id ) {
-	if ( ! in_array( absint( $form_id ), tlc_events_rsvp_form_ids(), true ) ) {
+function cce_events_cancel_on_delete( $ids, $form_id ) {
+	if ( ! in_array( absint( $form_id ), cce_events_rsvp_form_ids(), true ) ) {
 		return;
 	}
 	foreach ( (array) $ids as $id ) {
-		tlc_events_cancel_rsvp( $id, array( 'by' => 'admin', 'trash' => false ) );
+		cce_events_cancel_rsvp( $id, array( 'by' => 'admin', 'trash' => false ) );
 	}
 }
-add_action( 'fluentform/before_deleting_entries', 'tlc_events_cancel_on_delete', 10, 2 );
+add_action( 'fluentform/before_deleting_entries', 'cce_events_cancel_on_delete', 10, 2 );
 
 /**
- * The cancel page: ?tlc_rsvp_cancel=<entry>&k=<key>.
+ * The cancel page: ?cce_rsvp_cancel=<entry>&k=<key>.
  */
-function tlc_events_cancel_route() {
-	if ( ! isset( $_GET['tlc_rsvp_cancel'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- signed key below.
+function cce_events_cancel_route() {
+	if ( ! isset( $_GET['cce_rsvp_cancel'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- signed key below.
 		return;
 	}
 	if ( ! defined( 'DONOTCACHEPAGE' ) ) {
@@ -237,30 +237,30 @@ function tlc_events_cancel_route() {
 	nocache_headers();
 	header( 'X-Robots-Tag: noindex, nofollow' );
 
-	$entry_id = absint( wp_unslash( $_GET['tlc_rsvp_cancel'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$entry_id = absint( wp_unslash( $_GET['cce_rsvp_cancel'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	$key      = isset( $_REQUEST['k'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['k'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-	$entry    = tlc_events_cancel_entry( $entry_id );
-	$d        = $entry && $entry['occ_id'] ? tlc_events_occurrence_data( $entry['occ_id'] ) : null;
+	$entry    = cce_events_cancel_entry( $entry_id );
+	$d        = $entry && $entry['occ_id'] ? cce_events_occurrence_data( $entry['occ_id'] ) : null;
 
-	if ( ! $entry || '' === $key || ! hash_equals( tlc_events_cancel_key( $entry['id'], $entry['email'] ), $key ) ) {
-		tlc_events_cancel_page( 'invalid', null, null );
+	if ( ! $entry || '' === $key || ! hash_equals( cce_events_cancel_key( $entry['id'], $entry['email'] ), $key ) ) {
+		cce_events_cancel_page( 'invalid', null, null );
 	}
-	if ( ! tlc_events_cancel_is_upcoming( $entry['occ_id'] ) ) {
-		tlc_events_cancel_page( 'past', $entry, $d );
+	if ( ! cce_events_cancel_is_upcoming( $entry['occ_id'] ) ) {
+		cce_events_cancel_page( 'past', $entry, $d );
 	}
 	if ( 'trashed' === $entry['status'] ) {
-		tlc_events_cancel_page( 'already', $entry, $d );
+		cce_events_cancel_page( 'already', $entry, $d );
 	}
 
-	if ( 'POST' === ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) && isset( $_POST['tlc_confirm_cancel'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput,WordPress.Security.NonceVerification.Missing -- the signed key is the check; it works for guests, a nonce would not.
+	if ( 'POST' === ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) && isset( $_POST['cce_confirm_cancel'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput,WordPress.Security.NonceVerification.Missing -- the signed key is the check; it works for guests, a nonce would not.
 		$by     = ( is_user_logged_in() && strtolower( wp_get_current_user()->user_email ) === $entry['email'] ) ? 'member' : 'link';
-		$result = tlc_events_cancel_rsvp( $entry['id'], array( 'by' => $by ) );
-		tlc_events_cancel_page( is_wp_error( $result ) ? 'invalid' : 'done', $entry, $d );
+		$result = cce_events_cancel_rsvp( $entry['id'], array( 'by' => $by ) );
+		cce_events_cancel_page( is_wp_error( $result ) ? 'invalid' : 'done', $entry, $d );
 	}
 
-	tlc_events_cancel_page( 'confirm', $entry, $d, $key );
+	cce_events_cancel_page( 'confirm', $entry, $d, $key );
 }
-add_action( 'template_redirect', 'tlc_events_cancel_route', 1 );
+add_action( 'template_redirect', 'cce_events_cancel_route', 1 );
 
 /**
  * Render the cancel page and stop.
@@ -270,8 +270,8 @@ add_action( 'template_redirect', 'tlc_events_cancel_route', 1 );
  * @param array|null $d     Event Date data.
  * @param string     $key   Signed key (confirm state).
  */
-function tlc_events_cancel_page( $state, $entry, $d, $key = '' ) {
-	$event = $d ? $d['series_title'] : __( 'this event', 'tlc-events' );
+function cce_events_cancel_page( $state, $entry, $d, $key = '' ) {
+	$event = $d ? $d['series_title'] : __( 'this event', 'club-connection-events' );
 	$when  = $d ? date_i18n( 'l, F j', strtotime( $d['date'] . ' 12:00:00' ) ) : '';
 	$first = $entry && $entry['first'] ? $entry['first'] : '';
 
@@ -280,31 +280,31 @@ function tlc_events_cancel_page( $state, $entry, $d, $key = '' ) {
 
 	switch ( $state ) {
 		case 'confirm':
-			$eyebrow = __( "Can't make it?", 'tlc-events' );
-			$heading = $first ? sprintf( /* translators: %s: first name. */ __( 'Cancel your RSVP, %s?', 'tlc-events' ), $first ) : __( 'Cancel your RSVP?', 'tlc-events' );
+			$eyebrow = __( "Can't make it?", 'club-connection-events' );
+			$heading = $first ? sprintf( /* translators: %s: first name. */ __( 'Cancel your RSVP, %s?', 'club-connection-events' ), $first ) : __( 'Cancel your RSVP?', 'club-connection-events' );
 			$body    = $when
-				? sprintf( /* translators: 1: event, 2: date. */ __( 'This takes you off the list for %1$s on %2$s, and our hosts will know to expect one fewer.', 'tlc-events' ), $event, $when )
-				: sprintf( /* translators: %s: event. */ __( 'This takes you off the list for %s, and our hosts will know to expect one fewer.', 'tlc-events' ), $event );
+				? sprintf( /* translators: 1: event, 2: date. */ __( 'This takes you off the list for %1$s on %2$s, and our hosts will know to expect one fewer.', 'club-connection-events' ), $event, $when )
+				: sprintf( /* translators: %s: event. */ __( 'This takes you off the list for %s, and our hosts will know to expect one fewer.', 'club-connection-events' ), $event );
 			break;
 		case 'done':
-			$eyebrow = __( "You're off the list", 'tlc-events' );
-			$heading = __( 'Thanks for letting us know.', 'tlc-events' );
-			$body    = __( "We'll miss you this time. There's a seat for you at the next one.", 'tlc-events' );
+			$eyebrow = __( "You're off the list", 'club-connection-events' );
+			$heading = __( 'Thanks for letting us know.', 'club-connection-events' );
+			$body    = __( "We'll miss you this time. There's a seat for you at the next one.", 'club-connection-events' );
 			break;
 		case 'already':
-			$eyebrow = __( 'All set', 'tlc-events' );
-			$heading = __( 'Your RSVP is already cancelled.', 'tlc-events' );
-			$body    = __( 'Changed your mind? You can RSVP again from the event page.', 'tlc-events' );
+			$eyebrow = __( 'All set', 'club-connection-events' );
+			$heading = __( 'Your RSVP is already cancelled.', 'club-connection-events' );
+			$body    = __( 'Changed your mind? You can RSVP again from the event page.', 'club-connection-events' );
 			break;
 		case 'past':
-			$eyebrow = __( 'This one has passed', 'tlc-events' );
-			$heading = $when ? sprintf( /* translators: 1: event, 2: date. */ __( '%1$s on %2$s has already happened.', 'tlc-events' ), $event, $when ) : __( 'This event has already happened.', 'tlc-events' );
-			$body    = __( "Here's what's coming up next.", 'tlc-events' );
+			$eyebrow = __( 'This one has passed', 'club-connection-events' );
+			$heading = $when ? sprintf( /* translators: 1: event, 2: date. */ __( '%1$s on %2$s has already happened.', 'club-connection-events' ), $event, $when ) : __( 'This event has already happened.', 'club-connection-events' );
+			$body    = __( "Here's what's coming up next.", 'club-connection-events' );
 			break;
 		default:
-			$eyebrow = __( 'Link not working', 'tlc-events' );
-			$heading = __( "We couldn't find that RSVP.", 'tlc-events' );
-			$body    = __( "Reply to your confirmation email and we'll take care of it.", 'tlc-events' );
+			$eyebrow = __( 'Link not working', 'club-connection-events' );
+			$heading = __( "We couldn't find that RSVP.", 'club-connection-events' );
+			$body    = __( "Reply to your confirmation email and we'll take care of it.", 'club-connection-events' );
 	}
 
 	$blue  = '#005E8C';
@@ -326,40 +326,40 @@ function tlc_events_cancel_page( $state, $entry, $d, $key = '' ) {
 <title><?php echo esc_html( wp_strip_all_tags( $heading ) . ' | The Launch Collective' ); ?></title>
 <style>
 body{margin:0;background:#f3efe6;color:<?php echo esc_attr( $ink ); ?>;font-family:<?php echo esc_attr( $sans ); ?>}
-.tlc-c{max-width:560px;margin:0 auto;padding:40px 16px}
-.tlc-c-card{background:#fff;padding:36px 32px 40px}
-.tlc-c-logo{display:block;width:180px;max-width:100%;height:auto;margin:0 auto 24px}
-.tlc-c-bar{height:8px;background:<?php echo esc_attr( $gold ); ?>;margin:0 -32px 32px}
-.tlc-c-eyebrow{margin:0 0 10px;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#9a5a38}
+.cce-c{max-width:560px;margin:0 auto;padding:40px 16px}
+.cce-c-card{background:#fff;padding:36px 32px 40px}
+.cce-c-logo{display:block;width:180px;max-width:100%;height:auto;margin:0 auto 24px}
+.cce-c-bar{height:8px;background:<?php echo esc_attr( $gold ); ?>;margin:0 -32px 32px}
+.cce-c-eyebrow{margin:0 0 10px;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#9a5a38}
 h1{margin:0 0 16px;font-family:<?php echo esc_attr( $serif ); ?>;font-weight:normal;font-size:30px;line-height:1.2;color:<?php echo esc_attr( $blue ); ?>}
 p{font-size:16px;line-height:1.6}
-.tlc-c-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:28px}
-.tlc-c-actions form{margin:0}
-.tlc-c-actions button{border:0}
-.tlc-c-secondary{font-size:15px;color:<?php echo esc_attr( $blue ); ?>}
+.cce-c-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:28px}
+.cce-c-actions form{margin:0}
+.cce-c-actions button{border:0}
+.cce-c-secondary{font-size:15px;color:<?php echo esc_attr( $blue ); ?>}
 </style>
 </head>
 <body>
-<main class="tlc-c">
-	<div class="tlc-c-card">
-		<a href="<?php echo esc_url( home_url( '/' ) ); ?>"><img class="tlc-c-logo" src="<?php echo esc_url( tlc_events_email_logo_url() ); ?>" alt="The Launch Collective Sonoma County"></a>
-		<div class="tlc-c-bar"></div>
-		<p class="tlc-c-eyebrow"><?php echo esc_html( $eyebrow ); ?></p>
+<main class="cce-c">
+	<div class="cce-c-card">
+		<a href="<?php echo esc_url( home_url( '/' ) ); ?>"><img class="cce-c-logo" src="<?php echo esc_url( cce_events_email_logo_url() ); ?>" alt="The Launch Collective Sonoma County"></a>
+		<div class="cce-c-bar"></div>
+		<p class="cce-c-eyebrow"><?php echo esc_html( $eyebrow ); ?></p>
 		<h1><?php echo esc_html( $heading ); ?></h1>
 		<p><?php echo esc_html( $body ); ?></p>
-		<div class="tlc-c-actions">
+		<div class="cce-c-actions">
 		<?php if ( 'confirm' === $state ) : ?>
-			<form method="post" action="<?php echo esc_url( tlc_events_cancel_url( $entry['id'], $entry['email'] ) ); ?>">
+			<form method="post" action="<?php echo esc_url( cce_events_cancel_url( $entry['id'], $entry['email'] ) ); ?>">
 				<input type="hidden" name="k" value="<?php echo esc_attr( $key ); ?>">
-				<button type="submit" name="tlc_confirm_cancel" value="1" style="<?php echo esc_attr( $btn . 'background:' . $gold . ';color:' . $ink . ';' ); ?>"><?php esc_html_e( 'Cancel my RSVP', 'tlc-events' ); ?></button>
+				<button type="submit" name="cce_confirm_cancel" value="1" style="<?php echo esc_attr( $btn . 'background:' . $gold . ';color:' . $ink . ';' ); ?>"><?php esc_html_e( 'Cancel my RSVP', 'club-connection-events' ); ?></button>
 			</form>
-			<a class="tlc-c-secondary" href="<?php echo esc_url( $event_url ); ?>"><?php esc_html_e( 'Keep my spot', 'tlc-events' ); ?></a>
+			<a class="cce-c-secondary" href="<?php echo esc_url( $event_url ); ?>"><?php esc_html_e( 'Keep my spot', 'club-connection-events' ); ?></a>
 		<?php elseif ( 'already' === $state ) : ?>
-			<a href="<?php echo esc_url( $event_url ); ?>" style="<?php echo esc_attr( $btn . 'background:' . $gold . ';color:' . $ink . ';' ); ?>"><?php esc_html_e( 'Back to the event', 'tlc-events' ); ?></a>
+			<a href="<?php echo esc_url( $event_url ); ?>" style="<?php echo esc_attr( $btn . 'background:' . $gold . ';color:' . $ink . ';' ); ?>"><?php esc_html_e( 'Back to the event', 'club-connection-events' ); ?></a>
 		<?php else : ?>
-			<a href="<?php echo esc_url( $events_url ); ?>" style="<?php echo esc_attr( $btn . 'background:' . $gold . ';color:' . $ink . ';' ); ?>"><?php esc_html_e( 'See upcoming events', 'tlc-events' ); ?></a>
+			<a href="<?php echo esc_url( $events_url ); ?>" style="<?php echo esc_attr( $btn . 'background:' . $gold . ';color:' . $ink . ';' ); ?>"><?php esc_html_e( 'See upcoming events', 'club-connection-events' ); ?></a>
 			<?php if ( 'done' === $state ) : ?>
-				<a class="tlc-c-secondary" href="<?php echo esc_url( $event_url ); ?>"><?php esc_html_e( 'Changed your mind? RSVP again', 'tlc-events' ); ?></a>
+				<a class="cce-c-secondary" href="<?php echo esc_url( $event_url ); ?>"><?php esc_html_e( 'Changed your mind? RSVP again', 'club-connection-events' ); ?></a>
 			<?php endif; ?>
 		<?php endif; ?>
 		</div>

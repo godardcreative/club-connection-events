@@ -5,7 +5,7 @@
  *
  * A WP-Cron task runs every 15 minutes. It looks at Event Dates happening
  * today or tomorrow that have a host and are scheduled, and sends once per
- * date (the "tlc_roster_sent" meta records it). A date whose start has
+ * date (the "cce_roster_sent" meta records it). A date whose start has
  * already passed is never sent late. Save-the-dates are skipped, since their
  * RSVPs are not open.
  *
@@ -14,7 +14,7 @@
  *
  * Preview without sending: Events > Settings > "Preview the RSVP list".
  *
- * @package TLC_Events
+ * @package CCE_Events
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -27,32 +27,32 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @param array $schedules Schedules.
  * @return array
  */
-function tlc_events_roster_schedule( $schedules ) {
-	$schedules['tlc_fifteen_minutes'] = array(
+function cce_events_roster_schedule( $schedules ) {
+	$schedules['cce_fifteen_minutes'] = array(
 		'interval' => 15 * MINUTE_IN_SECONDS,
-		'display'  => __( 'Every 15 minutes (TLC Events)', 'tlc-events' ),
+		'display'  => __( 'Every 15 minutes (TLC Events)', 'club-connection-events' ),
 	);
 	return $schedules;
 }
-add_filter( 'cron_schedules', 'tlc_events_roster_schedule' );
+add_filter( 'cron_schedules', 'cce_events_roster_schedule' );
 
 /**
  * Keep the task scheduled.
  */
-function tlc_events_roster_ensure_cron() {
-	if ( ! wp_next_scheduled( 'tlc_events_roster_tick' ) ) {
-		wp_schedule_event( time() + 60, 'tlc_fifteen_minutes', 'tlc_events_roster_tick' );
+function cce_events_roster_ensure_cron() {
+	if ( ! wp_next_scheduled( 'cce_events_roster_tick' ) ) {
+		wp_schedule_event( time() + 60, 'cce_fifteen_minutes', 'cce_events_roster_tick' );
 	}
 }
-add_action( 'init', 'tlc_events_roster_ensure_cron' );
+add_action( 'init', 'cce_events_roster_ensure_cron' );
 
 /**
  * Hours before the start that the list goes out.
  *
  * @return int
  */
-function tlc_events_roster_lead_hours() {
-	return (int) apply_filters( 'tlc_events_roster_lead_hours', 12 );
+function cce_events_roster_lead_hours() {
+	return (int) apply_filters( 'cce_events_roster_lead_hours', 12 );
 }
 
 /**
@@ -61,7 +61,7 @@ function tlc_events_roster_lead_hours() {
  * @param array $d Event Date data.
  * @return int
  */
-function tlc_events_roster_start_ts( array $d ) {
+function cce_events_roster_start_ts( array $d ) {
 	if ( ! $d['start'] ) {
 		return 0;
 	}
@@ -76,21 +76,21 @@ function tlc_events_roster_start_ts( array $d ) {
 /**
  * The cron task.
  */
-function tlc_events_roster_tick() {
+function cce_events_roster_tick() {
 	$tz    = wp_timezone();
 	$today = new DateTime( 'now', $tz );
 	$days  = array( $today->format( 'Ymd' ), ( clone $today )->modify( '+1 day' )->format( 'Ymd' ) );
 
 	$ids = get_posts(
 		array(
-			'post_type'          => 'tlc_occurrence',
+			'post_type'          => 'cce_event_date',
 			'post_status'        => 'publish',
 			'posts_per_page'     => 20,
 			'fields'             => 'ids',
 			'ignore_custom_sort' => true,
 			'meta_query'         => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 				array(
-					'key'     => 'tlc_occ_date',
+					'key'     => 'cce_occ_date',
 					'value'   => $days,
 					'compare' => 'IN',
 				),
@@ -99,26 +99,26 @@ function tlc_events_roster_tick() {
 	);
 
 	$now  = time();
-	$lead = tlc_events_roster_lead_hours() * HOUR_IN_SECONDS;
+	$lead = cce_events_roster_lead_hours() * HOUR_IN_SECONDS;
 
 	foreach ( $ids as $id ) {
-		if ( get_post_meta( $id, 'tlc_roster_sent', true ) ) {
+		if ( get_post_meta( $id, 'cce_roster_sent', true ) ) {
 			continue;
 		}
-		$d = tlc_events_occurrence_data( $id );
+		$d = cce_events_occurrence_data( $id );
 		if ( ! $d || ! $d['host'] || 'scheduled' !== $d['status'] ) {
 			continue;
 		}
-		$start = tlc_events_roster_start_ts( $d );
+		$start = cce_events_roster_start_ts( $d );
 		if ( ! $start || $now < $start - $lead || $now >= $start ) {
 			continue;
 		}
-		if ( tlc_events_roster_send( $d ) ) {
-			update_post_meta( $id, 'tlc_roster_sent', gmdate( 'c' ) );
+		if ( cce_events_roster_send( $d ) ) {
+			update_post_meta( $id, 'cce_roster_sent', gmdate( 'c' ) );
 		}
 	}
 }
-add_action( 'tlc_events_roster_tick', 'tlc_events_roster_tick' );
+add_action( 'cce_events_roster_tick', 'cce_events_roster_tick' );
 
 /**
  * RSVPs for one Event Date, newest entry per email.
@@ -126,14 +126,14 @@ add_action( 'tlc_events_roster_tick', 'tlc_events_roster_tick' );
  * @param array $d Event Date data.
  * @return array[] Each: name, email, party, updates.
  */
-function tlc_events_roster_rsvps( array $d ) {
+function cce_events_roster_rsvps( array $d ) {
 	/**
 	 * RSVPs for one Event Date, after ticket holders and anything else join.
 	 *
 	 * @param array[] $list RSVPs from the series form.
 	 * @param array   $d    Event Date data.
 	 */
-	return (array) apply_filters( 'tlc_events_roster_rsvps', tlc_events_roster_form_rsvps( $d ), $d );
+	return (array) apply_filters( 'cce_events_roster_rsvps', cce_events_roster_form_rsvps( $d ), $d );
 }
 
 /**
@@ -142,10 +142,10 @@ function tlc_events_roster_rsvps( array $d ) {
  * @param array $d Event Date data.
  * @return array[] Each: name, email, party, updates.
  */
-function tlc_events_roster_form_rsvps( array $d ) {
+function cce_events_roster_form_rsvps( array $d ) {
 	global $wpdb;
 
-	$form_id = absint( get_post_meta( $d['series_id'], 'tlc_series_rsvp_form', true ) );
+	$form_id = absint( get_post_meta( $d['series_id'], 'cce_series_rsvp_form', true ) );
 	if ( ! $form_id ) {
 		return array();
 	}
@@ -166,31 +166,31 @@ function tlc_events_roster_form_rsvps( array $d ) {
 	// RSVPs made on the series page itself (before Event Date pages existed, or
 	// from an old link) count toward the next date: anything sent there after
 	// the previous date of the series.
-	$series_path = untrailingslashit( (string) wp_parse_url( tlc_events_series_url( $d['series_id'] ), PHP_URL_PATH ) );
+	$series_path = untrailingslashit( (string) wp_parse_url( cce_events_series_url( $d['series_id'] ), PHP_URL_PATH ) );
 	$prev        = get_posts(
 		array(
-			'post_type'          => 'tlc_occurrence',
+			'post_type'          => 'cce_event_date',
 			'post_status'        => 'publish',
 			'posts_per_page'     => 1,
 			'fields'             => 'ids',
 			'ignore_custom_sort' => true,
-			'meta_key'           => 'tlc_occ_date', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			'meta_key'           => 'cce_occ_date', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 			'orderby'            => 'meta_value',
 			'order'              => 'DESC',
 			'meta_query'         => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 				array(
-					'key'   => 'tlc_occ_series',
+					'key'   => 'cce_occ_series',
 					'value' => (string) $d['series_id'],
 				),
 				array(
-					'key'     => 'tlc_occ_date',
+					'key'     => 'cce_occ_date',
 					'value'   => gmdate( 'Ymd', strtotime( $d['date'] ) ),
 					'compare' => '<',
 				),
 			),
 		)
 	);
-	$prev_date    = $prev ? tlc_events_normalize_date( get_post_meta( $prev[0], 'tlc_occ_date', true ) ) : '';
+	$prev_date    = $prev ? cce_events_normalize_date( get_post_meta( $prev[0], 'cce_occ_date', true ) ) : '';
 	$series_since = $prev_date ? strtotime( $prev_date . ' 23:59:59' ) : strtotime( $d['date'] . ' 23:59:59' ) - 28 * DAY_IN_SECONDS; // No earlier date on file: the monthly series met about four weeks before.
 
 	foreach ( (array) $rows as $row ) {
@@ -215,7 +215,7 @@ function tlc_events_roster_form_rsvps( array $d ) {
 
 		$key         = $email ? strtolower( $email ) : 'entry-' . $row->id;
 		$out[ $key ] = array(
-			'name'    => $name ? $name : __( '(no name given)', 'tlc-events' ),
+			'name'    => $name ? $name : __( '(no name given)', 'club-connection-events' ),
 			'email'   => $email,
 			'party'   => $party,
 			'updates' => $opt,
@@ -238,20 +238,20 @@ function tlc_events_roster_form_rsvps( array $d ) {
  * @param array $d Event Date data.
  * @return bool
  */
-function tlc_events_roster_send( array $d ) {
-	$rsvps   = tlc_events_roster_rsvps( $d );
+function cce_events_roster_send( array $d ) {
+	$rsvps   = cce_events_roster_rsvps( $d );
 	$people  = array_sum( wp_list_pluck( $rsvps, 'party' ) );
 	$title   = wp_specialchars_decode( html_entity_decode( $d['series_title'], ENT_QUOTES, 'UTF-8' ), ENT_QUOTES );
 	$subject = sprintf(
 		/* translators: 1: series, 2: date, 3: people count. */
-		__( 'RSVP list: %1$s, %2$s (%3$s)', 'tlc-events' ),
+		__( 'RSVP list: %1$s, %2$s (%3$s)', 'club-connection-events' ),
 		$title,
 		date_i18n( 'M j', strtotime( $d['date'] . ' 12:00:00' ) ),
 		/* translators: %d: people. */
-		sprintf( _n( '%d person', '%d people', $people, 'tlc-events' ), $people )
+		sprintf( _n( '%d person', '%d people', $people, 'club-connection-events' ), $people )
 	);
-	$to = apply_filters( 'tlc_events_roster_to', 'hello@tlcsoco.com', $d );
-	return tlc_events_rsvp_send( $to, $subject, tlc_events_roster_html( $d, $rsvps ) );
+	$to = apply_filters( 'cce_events_roster_to', 'hello@tlcsoco.com', $d );
+	return cce_events_rsvp_send( $to, $subject, cce_events_roster_html( $d, $rsvps ) );
 }
 
 /**
@@ -261,7 +261,7 @@ function tlc_events_roster_send( array $d ) {
  * @param array[] $rsvps RSVPs.
  * @return string
  */
-function tlc_events_roster_html( array $d, array $rsvps ) {
+function cce_events_roster_html( array $d, array $rsvps ) {
 	$blue  = '#005E8C';
 	$gold  = '#F9BE4A';
 	$sand  = '#EDD5BB';
@@ -273,15 +273,15 @@ function tlc_events_roster_html( array $d, array $rsvps ) {
 	$title  = wp_specialchars_decode( html_entity_decode( $d['series_title'], ENT_QUOTES, 'UTF-8' ), ENT_QUOTES );
 	$host   = $d['host'];
 	$time   = $d['start'] ? date_i18n( 'g:i A', strtotime( '2000-01-01 ' . $d['start'] ) ) : '';
-	$when   = tlc_events_format_date( $d['date'] ) . ( $time ? ' · ' . $time : '' );
+	$when   = cce_events_format_date( $d['date'] ) . ( $time ? ' · ' . $time : '' );
 	$where  = $host ? trim( $host['name'] . ( $host['city'] ? ', ' . $host['city'] : '' ) ) : '';
 	$people = array_sum( wp_list_pluck( $rsvps, 'party' ) );
 	$count  = count( $rsvps );
 
 	$summary = $count
 		/* translators: 1: people, 2: RSVPs. */
-		? sprintf( __( '%1$s from %2$s', 'tlc-events' ), sprintf( _n( '%d person', '%d people', $people, 'tlc-events' ), $people ), sprintf( _n( '%d RSVP', '%d RSVPs', $count, 'tlc-events' ), $count ) )
-		: __( 'No RSVPs yet', 'tlc-events' );
+		? sprintf( __( '%1$s from %2$s', 'club-connection-events' ), sprintf( _n( '%d person', '%d people', $people, 'club-connection-events' ), $people ), sprintf( _n( '%d RSVP', '%d RSVPs', $count, 'club-connection-events' ), $count ) )
+		: __( 'No RSVPs yet', 'club-connection-events' );
 
 	$th = 'padding:10px 12px;border-bottom:2px solid ' . $gold . ';font-family:' . $sans . ';font-size:11px;letter-spacing:2px;text-transform:uppercase;color:' . $muted . ';text-align:left;';
 	$td = 'padding:10px 12px;border-bottom:1px solid #e7e3d6;font-family:' . $sans . ';font-size:14px;color:' . $ink . ';vertical-align:top;';
@@ -292,7 +292,7 @@ function tlc_events_roster_html( array $d, array $rsvps ) {
 			. '<td style="' . $td . '">' . esc_html( $r['name'] ) . '</td>'
 			. '<td style="' . $td . '">' . ( $r['email'] ? '<a href="mailto:' . esc_attr( $r['email'] ) . '" style="color:' . $blue . ';">' . esc_html( $r['email'] ) . '</a>' : '' ) . '</td>'
 			. '<td style="' . $td . 'text-align:center;">' . esc_html( (string) $r['party'] ) . '</td>'
-			. '<td style="' . $td . 'text-align:center;">' . ( $r['updates'] ? esc_html__( 'Yes', 'tlc-events' ) : '' ) . '</td>'
+			. '<td style="' . $td . 'text-align:center;">' . ( $r['updates'] ? esc_html__( 'Yes', 'club-connection-events' ) : '' ) . '</td>'
 			. '</tr>';
 	}
 
@@ -300,12 +300,12 @@ function tlc_events_roster_html( array $d, array $rsvps ) {
 	$html .= '<body style="margin:0;padding:0;background:#f3efe6;">';
 	$html .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3efe6;"><tr><td align="center" style="padding:32px 12px;">';
 	$html .= '<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px;background:#ffffff;">';
-	$html .= '<tr><td align="center" style="padding:24px 32px 18px;"><img src="' . esc_url( tlc_events_email_logo_url() ) . '" width="140" alt="The Launch Collective Sonoma County" style="display:block;width:140px;max-width:100%;height:auto;border:0;"></td></tr>';
+	$html .= '<tr><td align="center" style="padding:24px 32px 18px;"><img src="' . esc_url( cce_events_email_logo_url() ) . '" width="140" alt="The Launch Collective Sonoma County" style="display:block;width:140px;max-width:100%;height:auto;border:0;"></td></tr>';
 	$html .= '<tr><td style="height:8px;line-height:8px;font-size:0;background:' . $gold . ';">&nbsp;</td></tr>';
 	$html .= '<tr><td style="height:6px;line-height:6px;font-size:0;background:' . $sand . ';">&nbsp;</td></tr>';
 
 	$html .= '<tr><td style="padding:32px 32px 8px;">';
-	$html .= '<p style="margin:0 0 8px;font-family:' . $sans . ';font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#9a5a38;">' . esc_html__( 'RSVP list', 'tlc-events' ) . '</p>';
+	$html .= '<p style="margin:0 0 8px;font-family:' . $sans . ';font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#9a5a38;">' . esc_html__( 'RSVP list', 'club-connection-events' ) . '</p>';
 	$html .= '<h1 style="margin:0 0 8px;font-family:' . $serif . ';font-weight:normal;font-size:28px;line-height:1.2;color:' . $blue . ';">' . esc_html( $title . ( $d['theme'] ? ' · ' . $d['theme'] : '' ) ) . '</h1>';
 	$html .= '<p style="margin:0;font-family:' . $sans . ';font-size:15px;line-height:1.6;color:' . $ink . ';">' . esc_html( $when ) . ( $where ? '<br>' . esc_html( $where ) : '' ) . '</p>';
 	$html .= '</td></tr>';
@@ -315,16 +315,16 @@ function tlc_events_roster_html( array $d, array $rsvps ) {
 	$html .= '<tr><td style="padding:20px 32px 0;">';
 	if ( $rsvps ) {
 		$html .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">';
-		$html .= '<tr><th style="' . $th . '">' . esc_html__( 'Name', 'tlc-events' ) . '</th><th style="' . $th . '">' . esc_html__( 'Email', 'tlc-events' ) . '</th><th style="' . $th . 'text-align:center;">' . esc_html__( 'Party', 'tlc-events' ) . '</th><th style="' . $th . 'text-align:center;">' . esc_html__( 'Wants updates', 'tlc-events' ) . '</th></tr>';
+		$html .= '<tr><th style="' . $th . '">' . esc_html__( 'Name', 'club-connection-events' ) . '</th><th style="' . $th . '">' . esc_html__( 'Email', 'club-connection-events' ) . '</th><th style="' . $th . 'text-align:center;">' . esc_html__( 'Party', 'club-connection-events' ) . '</th><th style="' . $th . 'text-align:center;">' . esc_html__( 'Wants updates', 'club-connection-events' ) . '</th></tr>';
 		$html .= $rows . '</table>';
 	} else {
-		$html .= '<p style="margin:0;font-family:' . $sans . ';font-size:15px;line-height:1.6;color:' . $ink . ';">' . esc_html__( 'Nobody has RSVPed for this date yet. RSVPs stay open until it starts.', 'tlc-events' ) . '</p>';
+		$html .= '<p style="margin:0;font-family:' . $sans . ';font-size:15px;line-height:1.6;color:' . $ink . ';">' . esc_html__( 'Nobody has RSVPed for this date yet. RSVPs stay open until it starts.', 'club-connection-events' ) . '</p>';
 	}
 	$html .= '</td></tr>';
 
 	$html .= '<tr><td style="padding:24px 32px 32px;font-family:' . $sans . ';font-size:13px;line-height:1.6;color:' . $muted . ';">'
-		. ( 'paid' === $d['admission'] ? esc_html__( 'Ticket sales stay open until the event starts, so a few more may come in. Orders are in WooCommerce.', 'tlc-events' ) : esc_html__( 'RSVPs stay open until the event starts, so a few more may come in. The full list is in Fluent Forms.', 'tlc-events' ) )
-		. ' <a href="' . esc_url( $d['url'] ) . '" style="color:' . $blue . ';">' . esc_html__( 'Event page', 'tlc-events' ) . '</a></td></tr>';
+		. ( 'paid' === $d['admission'] ? esc_html__( 'Ticket sales stay open until the event starts, so a few more may come in. Orders are in WooCommerce.', 'club-connection-events' ) : esc_html__( 'RSVPs stay open until the event starts, so a few more may come in. The full list is in Fluent Forms.', 'club-connection-events' ) )
+		. ' <a href="' . esc_url( $d['url'] ) . '" style="color:' . $blue . ';">' . esc_html__( 'Event page', 'club-connection-events' ) . '</a></td></tr>';
 
 	$html .= '</table></td></tr></table></body></html>';
 	return $html;
@@ -333,34 +333,34 @@ function tlc_events_roster_html( array $d, array $rsvps ) {
 /**
  * Admin preview: the list for the next Event Date with a host. Sends nothing.
  */
-function tlc_events_roster_preview() {
+function cce_events_roster_preview() {
 	if ( ! current_user_can( 'manage_options' ) ) {
-		wp_die( esc_html__( 'You do not have permission to do that.', 'tlc-events' ) );
+		wp_die( esc_html__( 'You do not have permission to do that.', 'club-connection-events' ) );
 	}
-	check_admin_referer( 'tlc_events_roster_preview' );
-	foreach ( tlc_events_upcoming( array( 'include' => 'series' ) ) as $d ) {
+	check_admin_referer( 'cce_events_roster_preview' );
+	foreach ( cce_events_upcoming( array( 'include' => 'series' ) ) as $d ) {
 		if ( $d['host'] ) {
-			echo tlc_events_roster_html( $d, tlc_events_roster_rsvps( $d ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside.
+			echo cce_events_roster_html( $d, cce_events_roster_rsvps( $d ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside.
 			exit;
 		}
 	}
-	wp_die( esc_html__( 'No upcoming Event Date has a host yet.', 'tlc-events' ) );
+	wp_die( esc_html__( 'No upcoming Event Date has a host yet.', 'club-connection-events' ) );
 }
-add_action( 'admin_post_tlc_events_roster_preview', 'tlc_events_roster_preview' );
+add_action( 'admin_post_cce_events_roster_preview', 'cce_events_roster_preview' );
 
 /**
  * URL of the preview.
  *
  * @return string
  */
-function tlc_events_roster_preview_url() {
-	return wp_nonce_url( admin_url( 'admin-post.php?action=tlc_events_roster_preview' ), 'tlc_events_roster_preview' );
+function cce_events_roster_preview_url() {
+	return wp_nonce_url( admin_url( 'admin-post.php?action=cce_events_roster_preview' ), 'cce_events_roster_preview' );
 }
 
 /**
  * Clear the task on deactivation.
  */
-function tlc_events_roster_clear_cron() {
-	wp_clear_scheduled_hook( 'tlc_events_roster_tick' );
+function cce_events_roster_clear_cron() {
+	wp_clear_scheduled_hook( 'cce_events_roster_tick' );
 }
-register_deactivation_hook( TLC_EVENTS_PATH . 'tlc-events.php', 'tlc_events_roster_clear_cron' );
+register_deactivation_hook( CCE_EVENTS_PATH . 'cce-events.php', 'cce_events_roster_clear_cron' );

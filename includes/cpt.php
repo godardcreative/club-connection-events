@@ -6,14 +6,14 @@
  * /event/{slug}/ exactly as on the live site. Rank Math sitemaps and the
  * Redirection plugin are keyed to these URLs — do not change the slug.
  *
- * Carried over verbatim from tlc-child/functions.php.
+ * Carried over verbatim from cce-child/functions.php.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-function tlc_register_event_cpt() {
+function cce_register_event_cpt() {
 	$labels = array(
 		'name'          => 'Events',
 		'singular_name' => 'Event',
@@ -38,6 +38,6 @@ function tlc_register_event_cpt() {
 		'capability_type' => 'post',
 	);
 
-	register_post_type( 'event', $args );
+	register_post_type( 'cce_event', $args );
 }
-add_action( 'init', 'tlc_register_event_cpt' );
+add_action( 'init', 'cce_register_event_cpt' );

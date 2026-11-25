@@ -6,7 +6,7 @@
  * has a public venue page at /venues/{slug}/ (includes/venue-page.php) and
  * also appears on Event Date pages, cards, and the calendar feed.
  *
- * @package TLC_Events
+ * @package CCE_Events
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -14,24 +14,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Register the tlc_host post type, filed under the Events menu.
+ * Register the cce_host post type, filed under the Events menu.
  */
-function tlc_events_register_host_cpt() {
+function cce_events_register_host_cpt() {
 	$labels = array(
-		'name'               => __( 'Hosts', 'tlc-events' ),
-		'singular_name'      => __( 'Host', 'tlc-events' ),
-		'menu_name'          => __( 'Hosts', 'tlc-events' ),
-		'all_items'          => __( 'Hosts', 'tlc-events' ),
-		'add_new_item'       => __( 'Add New Host', 'tlc-events' ),
-		'edit_item'          => __( 'Edit Host', 'tlc-events' ),
-		'new_item'           => __( 'New Host', 'tlc-events' ),
-		'search_items'       => __( 'Search Hosts', 'tlc-events' ),
-		'not_found'          => __( 'No hosts yet', 'tlc-events' ),
-		'not_found_in_trash' => __( 'No hosts in the trash', 'tlc-events' ),
+		'name'               => __( 'Hosts', 'club-connection-events' ),
+		'singular_name'      => __( 'Host', 'club-connection-events' ),
+		'menu_name'          => __( 'Hosts', 'club-connection-events' ),
+		'all_items'          => __( 'Hosts', 'club-connection-events' ),
+		'add_new_item'       => __( 'Add New Host', 'club-connection-events' ),
+		'edit_item'          => __( 'Edit Host', 'club-connection-events' ),
+		'new_item'           => __( 'New Host', 'club-connection-events' ),
+		'search_items'       => __( 'Search Hosts', 'club-connection-events' ),
+		'not_found'          => __( 'No hosts yet', 'club-connection-events' ),
+		'not_found_in_trash' => __( 'No hosts in the trash', 'club-connection-events' ),
 	);
 
 	register_post_type(
-		'tlc_host',
+		'cce_host',
 		array(
 			'labels'              => $labels,
 			'public'              => true,
@@ -39,7 +39,7 @@ function tlc_events_register_host_cpt() {
 			'exclude_from_search' => true,
 			'has_archive'         => false,
 			'show_ui'             => true,
-			'show_in_menu'        => 'edit.php?post_type=event',
+			'show_in_menu'        => 'edit.php?post_type=cce_event',
 			'show_in_rest'        => false,
 			'supports'            => array( 'title' ),
 			'capability_type'     => 'post',
@@ -50,7 +50,7 @@ function tlc_events_register_host_cpt() {
 		)
 	);
 }
-add_action( 'init', 'tlc_events_register_host_cpt' );
+add_action( 'init', 'cce_events_register_host_cpt' );
 
 /**
  * Title placeholder that tells the editor what goes there.
@@ -59,13 +59,13 @@ add_action( 'init', 'tlc_events_register_host_cpt' );
  * @param WP_Post $post Post being edited.
  * @return string
  */
-function tlc_events_host_title_placeholder( $text, $post ) {
-	if ( 'tlc_host' === $post->post_type ) {
-		return __( 'Business name, e.g. Rena Charles Gallery', 'tlc-events' );
+function cce_events_host_title_placeholder( $text, $post ) {
+	if ( 'cce_host' === $post->post_type ) {
+		return __( 'Business name, e.g. Rena Charles Gallery', 'club-connection-events' );
 	}
 	return $text;
 }
-add_filter( 'enter_title_here', 'tlc_events_host_title_placeholder', 10, 2 );
+add_filter( 'enter_title_here', 'cce_events_host_title_placeholder', 10, 2 );
 
 /**
  * Admin list columns: city and how many upcoming occurrences use this host.
@@ -73,15 +73,15 @@ add_filter( 'enter_title_here', 'tlc_events_host_title_placeholder', 10, 2 );
  * @param array $columns Columns.
  * @return array
  */
-function tlc_events_host_columns( $columns ) {
+function cce_events_host_columns( $columns ) {
 	return array(
 		'cb'           => $columns['cb'],
-		'title'        => __( 'Host', 'tlc-events' ),
-		'tlc_city'     => __( 'City', 'tlc-events' ),
-		'tlc_upcoming' => __( 'Upcoming dates', 'tlc-events' ),
+		'title'        => __( 'Host', 'club-connection-events' ),
+		'cce_city'     => __( 'City', 'club-connection-events' ),
+		'cce_upcoming' => __( 'Upcoming dates', 'club-connection-events' ),
 	);
 }
-add_filter( 'manage_tlc_host_posts_columns', 'tlc_events_host_columns' );
+add_filter( 'manage_cce_host_posts_columns', 'cce_events_host_columns' );
 
 /**
  * Render the host columns.
@@ -89,26 +89,26 @@ add_filter( 'manage_tlc_host_posts_columns', 'tlc_events_host_columns' );
  * @param string $column  Column key.
  * @param int    $post_id Host ID.
  */
-function tlc_events_host_column_content( $column, $post_id ) {
-	if ( 'tlc_city' === $column ) {
-		echo esc_html( (string) get_post_meta( $post_id, 'tlc_host_city', true ) );
+function cce_events_host_column_content( $column, $post_id ) {
+	if ( 'cce_city' === $column ) {
+		echo esc_html( (string) get_post_meta( $post_id, 'cce_host_city', true ) );
 	}
-	if ( 'tlc_upcoming' === $column ) {
+	if ( 'cce_upcoming' === $column ) {
 		$count = count(
 			get_posts(
 				array(
-					'post_type'          => 'tlc_occurrence',
+					'post_type'          => 'cce_event_date',
 					'post_status'        => 'publish',
 					'posts_per_page'     => -1,
 					'fields'             => 'ids',
 					'ignore_custom_sort' => true,
 					'meta_query'         => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 						array(
-							'key'   => 'tlc_occ_host',
+							'key'   => 'cce_occ_host',
 							'value' => (string) absint( $post_id ),
 						),
 						array(
-							'key'     => 'tlc_occ_date',
+							'key'     => 'cce_occ_date',
 							'value'   => current_time( 'Ymd' ),
 							'compare' => '>=',
 						),
@@ -119,4 +119,4 @@ function tlc_events_host_column_content( $column, $post_id ) {
 		echo esc_html( (string) $count );
 	}
 }
-add_action( 'manage_tlc_host_posts_custom_column', 'tlc_events_host_column_content', 10, 2 );
+add_action( 'manage_cce_host_posts_custom_column', 'cce_events_host_column_content', 10, 2 );

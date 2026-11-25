@@ -1,11 +1,11 @@
 {
-    "key": "group_tlc_occurrence",
+    "key": "group_cce_event_date",
     "title": "Event date",
     "fields": [
         {
-            "key": "field_tlc_occ_series",
+            "key": "field_cce_occ_series",
             "label": "Series",
-            "name": "tlc_occ_series",
+            "name": "cce_occ_series",
             "aria-label": "",
             "type": "post_object",
             "instructions": "",
@@ -27,9 +27,9 @@
             "bidirectional_target": []
         },
         {
-            "key": "field_tlc_occ_date",
+            "key": "field_cce_occ_date",
             "label": "Date",
-            "name": "tlc_occ_date",
+            "name": "cce_occ_date",
             "aria-label": "",
             "type": "date_picker",
             "instructions": "",
@@ -46,9 +46,9 @@
             "default_to_current_date": 0
         },
         {
-            "key": "field_tlc_occ_start",
+            "key": "field_cce_occ_start",
             "label": "Start time",
-            "name": "tlc_occ_start",
+            "name": "cce_occ_start",
             "aria-label": "",
             "type": "time_picker",
             "instructions": "Leave blank to use the series time.",
@@ -63,9 +63,9 @@
             "return_format": "H:i"
         },
         {
-            "key": "field_tlc_occ_end",
+            "key": "field_cce_occ_end",
             "label": "End time",
-            "name": "tlc_occ_end",
+            "name": "cce_occ_end",
             "aria-label": "",
             "type": "time_picker",
             "instructions": "Leave blank to use the series time.",
@@ -80,9 +80,9 @@
             "return_format": "H:i"
         },
         {
-            "key": "field_tlc_occ_host",
+            "key": "field_cce_occ_host",
             "label": "Host",
-            "name": "tlc_occ_host",
+            "name": "cce_occ_host",
             "aria-label": "",
             "type": "post_object",
             "instructions": "Leave blank until the host confirms. The date shows as a save-the-date until then.",
@@ -94,7 +94,7 @@
                 "id": ""
             },
             "post_type": [
-                "tlc_host"
+                "cce_host"
             ],
             "return_format": "id",
             "allow_null": 1,
@@ -104,9 +104,9 @@
             "bidirectional_target": []
         },
         {
-            "key": "field_tlc_occ_theme",
+            "key": "field_cce_occ_theme",
             "label": "Theme or special",
-            "name": "tlc_occ_theme",
+            "name": "cce_occ_theme",
             "aria-label": "",
             "type": "text",
             "instructions": "",
@@ -124,9 +124,9 @@
             "append": ""
         },
         {
-            "key": "field_tlc_occ_venue_note",
+            "key": "field_cce_occ_venue_note",
             "label": "Venue note",
-            "name": "tlc_occ_venue_note",
+            "name": "cce_occ_venue_note",
             "aria-label": "",
             "type": "text",
             "instructions": "A one-off detail about where to find us this time.",
@@ -144,9 +144,9 @@
             "append": ""
         },
         {
-            "key": "field_tlc_occ_details",
+            "key": "field_cce_occ_details",
             "label": "Extra details",
-            "name": "tlc_occ_details",
+            "name": "cce_occ_details",
             "aria-label": "",
             "type": "wysiwyg",
             "instructions": "Only what differs from the series page.",
@@ -164,9 +164,9 @@
             "delay": 0
         },
         {
-            "key": "field_tlc_occ_status",
+            "key": "field_cce_occ_status",
             "label": "Status",
-            "name": "tlc_occ_status",
+            "name": "cce_occ_status",
             "aria-label": "",
             "type": "select",
             "instructions": "",
@@ -193,9 +193,9 @@
             "save_options": 0
         },
         {
-            "key": "field_tlc_occ_admission",
+            "key": "field_cce_occ_admission",
             "label": "Admission",
-            "name": "tlc_occ_admission",
+            "name": "cce_occ_admission",
             "aria-label": "",
             "type": "select",
             "instructions": "Paid dates sell tickets on this page. Free dates use the RSVP form.",
@@ -221,9 +221,9 @@
             "save_options": 0
         },
         {
-            "key": "field_tlc_occ_ticket_price",
+            "key": "field_cce_occ_ticket_price",
             "label": "Ticket price",
-            "name": "tlc_occ_ticket_price",
+            "name": "cce_occ_ticket_price",
             "aria-label": "",
             "type": "number",
             "instructions": "Leave blank to use the series price.",
@@ -231,7 +231,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_occ_admission",
+                        "field": "field_cce_occ_admission",
                         "operator": "==",
                         "value": "paid"
                     }
@@ -252,9 +252,9 @@
             "append": ""
         },
         {
-            "key": "field_tlc_occ_capacity",
+            "key": "field_cce_occ_capacity",
             "label": "Ticket limit",
-            "name": "tlc_occ_capacity",
+            "name": "cce_occ_capacity",
             "aria-label": "",
             "type": "number",
             "instructions": "Leave blank for no limit.",
@@ -262,7 +262,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_occ_admission",
+                        "field": "field_cce_occ_admission",
                         "operator": "==",
                         "value": "paid"
                     }
@@ -283,7 +283,7 @@
             "append": ""
         },
         {
-            "key": "field_tlc_occ_tickets_sold_view",
+            "key": "field_cce_occ_tickets_sold_view",
             "label": "Sold",
             "name": "",
             "aria-label": "",
@@ -293,7 +293,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_occ_admission",
+                        "field": "field_cce_occ_admission",
                         "operator": "==",
                         "value": "paid"
                     }
@@ -309,9 +309,9 @@
             "esc_html": 0
         },
         {
-            "key": "field_tlc_occ_ticket_includes",
+            "key": "field_cce_occ_ticket_includes",
             "label": "What's included",
-            "name": "tlc_occ_ticket_includes",
+            "name": "cce_occ_ticket_includes",
             "aria-label": "",
             "type": "text",
             "instructions": "One short line shown with the price, like: Includes a glass of wine or a beverage.",
@@ -319,7 +319,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_occ_admission",
+                        "field": "field_cce_occ_admission",
                         "operator": "==",
                         "value": "paid"
                     }
@@ -338,9 +338,9 @@
             "append": ""
         },
         {
-            "key": "field_tlc_occ_ticket_url",
+            "key": "field_cce_occ_ticket_url",
             "label": "Outside ticket link",
-            "name": "tlc_occ_ticket_url",
+            "name": "cce_occ_ticket_url",
             "aria-label": "",
             "type": "url",
             "instructions": "Only for tickets sold somewhere else. Leave blank to sell tickets here.",
@@ -348,7 +348,7 @@
             "conditional_logic": [
                 [
                     {
-                        "field": "field_tlc_occ_admission",
+                        "field": "field_cce_occ_admission",
                         "operator": "==",
                         "value": "paid"
                     }
@@ -368,7 +368,7 @@
             {
                 "param": "post_type",
                 "operator": "==",
-                "value": "tlc_occurrence"
+                "value": "cce_event_date"
             }
         ]
     ],
