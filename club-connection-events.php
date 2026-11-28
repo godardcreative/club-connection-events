@@ -3,7 +3,7 @@
  * Plugin Name:       Club Connection Events
  * Plugin URI:        https://wpclubconnect.com
  * Description:       Events and tastings for Club Connection Pro: dated events with venues, an events listing and calendar feed, free RSVPs, paid tickets with club pricing, and a door list for check-in.
- * Version:           0.1.5
+ * Version:           0.2.2
  * Author:            Andrea Godard
  * Author URI:        https://limantourdesign.com
  * Text Domain:       club-connection-events
@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CCE_EVENTS_VERSION', '0.1.5' );
+define( 'CCE_EVENTS_VERSION', '0.2.2' );
 define( 'CCE_EVENTS_FILE', __FILE__ );
 define( 'CCE_EVENTS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'CCE_EVENTS_URL', plugin_dir_url( __FILE__ ) );
@@ -35,6 +35,7 @@ require_once CCE_EVENTS_PATH . 'includes/settings.php';
 require_once CCE_EVENTS_PATH . 'includes/hosts.php';
 require_once CCE_EVENTS_PATH . 'includes/occurrences.php';
 require_once CCE_EVENTS_PATH . 'includes/acf-fields.php';
+require_once CCE_EVENTS_PATH . 'includes/event-dates-box.php';
 require_once CCE_EVENTS_PATH . 'includes/listing.php';
 require_once CCE_EVENTS_PATH . 'includes/hub.php';
 require_once CCE_EVENTS_PATH . 'includes/venue-page.php';

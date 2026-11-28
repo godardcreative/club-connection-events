@@ -30,6 +30,17 @@ function cce_events_share_script() {
 add_action( 'wp_enqueue_scripts', 'cce_events_share_script' );
 
 /**
+ * Load the stylesheet in the head on Event Date pages, so the page never
+ * flashes unstyled.
+ */
+function cce_events_event_date_style() {
+	if ( is_singular( 'cce_event_date' ) ) {
+		wp_enqueue_style( 'cce-events-listing' );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'cce_events_event_date_style', 20 );
+
+/**
  * Small inline icons for the invite buttons.
  *
  * @param string $name link|text|email.
@@ -74,231 +85,273 @@ function cce_events_more_dates( array $d, $count = 2 ) {
 }
 
 /**
- * Full Event Date page markup, or one part of it.
+ * The Event Date page.
  *
- * @param array  $d    Occurrence data from cce_events_occurrence_data().
- * @param string $part all|hero|host|rsvp|more.
+ * Top to bottom: a photo banner with the event name, date and venue; a
+ * details strip (when, where, admission); then two columns, the event
+ * description and venue on the left and the ticket or RSVP box on the right,
+ * which stays in view while the left column scrolls on a wide screen; then
+ * more dates of the same event.
+ *
+ * Parts, for page builders: hero (banner and strip), host (description and
+ * venue), rsvp (tickets or RSVP), more. "all" draws the whole page.
+ *
+ * @param array  $d    Event Date data.
+ * @param string $part Which part to draw.
  * @return string
  */
 function cce_events_render_occurrence_full( array $d, $part = 'all' ) {
-	$ts        = strtotime( $d['date'] . ' 12:00:00' );
-	$long_date = cce_events_format_date( $d['date'] );
-	$start     = $d['start'] ? date_i18n( 'g:i A', strtotime( '2000-01-01 ' . $d['start'] ) ) : '';
-	$sched     = (string) get_post_meta( $d['series_id'], 'cce_series_schedule_note', true );
-	$rsvp      = cce_events_rsvp_enabled( $d );
-	$host      = $d['host'];
-	$open      = 'scheduled' === $d['status'];
-	$std       = ! empty( $d['save_the_date'] );
-	$paid      = 'paid' === $d['admission'];
-	$tix       = function_exists( 'cce_events_ticket_state' ) ? cce_events_ticket_state( $d ) : 'none';
-	$tix_line  = function_exists( 'cce_events_ticket_summary' ) ? cce_events_ticket_summary( $d ) : '';
-	$cal_url   = cce_events_ics_url( '', $d['id'] );
+	$ts       = strtotime( $d['date'] . ' 12:00:00' );
+	$time     = cce_events_format_time_range( $d['start'], $d['end'] );
+	$sched    = (string) get_post_meta( $d['series_id'], 'cce_series_schedule_note', true );
+	$rsvp     = cce_events_rsvp_enabled( $d );
+	$host     = $d['host'];
+	$open     = 'scheduled' === $d['status'];
+	$std      = ! empty( $d['save_the_date'] );
+	$paid     = 'paid' === $d['admission'];
+	$tix      = function_exists( 'cce_events_ticket_state' ) ? cce_events_ticket_state( $d ) : 'none';
+	$tix_line = function_exists( 'cce_events_ticket_summary' ) ? cce_events_ticket_summary( $d ) : '';
+	$cal_url  = cce_events_ics_url( '', $d['id'] );
+	$about    = (string) get_post_field( 'post_content', $d['series_id'] );
+	$img      = $d['image_id'] ? wp_get_attachment_image_url( $d['image_id'], 'full' ) : '';
+	$all      = 'all' === $part;
 
 	$share_text = sprintf(
-		/* translators: 1: series name, 2: date. */
+		/* translators: 1: event name, 2: date. */
 		__( 'Join me at %1$s on %2$s', 'club-connection-events' ),
 		$d['series_title'],
-		$long_date
+		cce_events_format_date( $d['date'] )
 	);
 	$sms_url  = 'sms:?&body=' . rawurlencode( $share_text . ' ' . $d['url'] );
 	$mail_url = 'mailto:?subject=' . rawurlencode( $share_text ) . '&body=' . rawurlencode( $share_text . "\n\n" . $d['url'] );
 
+	$map_url = '';
 	if ( $host ) {
-		$where_1 = $host['name'];
-		$where_2 = $host['city'];
-	} else {
-		$where_1 = __( 'Location announced soon', 'club-connection-events' );
-		$where_2 = '';
+		$map_url = $host['map_url'] ? $host['map_url'] : ( $host['address'] ? 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode( $host['name'] . ', ' . $host['address'] . ', ' . $host['city'] ) : '' );
 	}
 
-	$more = cce_events_more_dates( $d, 2 );
+	$primary = '';
+	if ( $open ) {
+		if ( 'external' === $tix ) {
+			$primary = '<a class="cce-edp-btn" href="' . esc_url( $d['ticket_url'] ) . '">' . esc_html__( 'Get tickets', 'club-connection-events' ) . '</a>';
+		} elseif ( 'on_sale' === $tix ) {
+			$primary = '<a class="cce-edp-btn" href="#tickets">' . esc_html__( 'Get tickets', 'club-connection-events' ) . '</a>';
+		} elseif ( 'sold_out' === $tix ) {
+			$primary = '<span class="cce-edp-btn is-off">' . esc_html__( 'Sold out', 'club-connection-events' ) . '</span>';
+		} elseif ( $rsvp ) {
+			$primary = '<a class="cce-edp-btn" href="#rsvp">' . esc_html__( 'RSVP', 'club-connection-events' ) . '</a>';
+		}
+	}
+
+	$more = $all || 'more' === $part ? cce_events_more_dates( $d, 3 ) : array();
 
 	ob_start();
 	?>
-	<div class="cce-ed<?php echo 'all' === $part ? '' : ' cce-ed--part'; ?>">
+	<div class="cce-edp<?php echo $all ? '' : ' cce-edp--part'; ?>">
 
 		<?php if ( in_array( $part, array( 'all', 'hero' ), true ) ) : ?>
 			<?php if ( ! $open ) : ?>
-			<p class="cce-ed-status cce-ed-status--<?php echo esc_attr( $d['status'] ); ?>">
-				<?php echo 'cancelled' === $d['status'] ? esc_html__( 'This event is cancelled.', 'club-connection-events' ) : esc_html__( 'This event is postponed. A new date is coming.', 'club-connection-events' ); ?>
-			</p>
+				<p class="cce-edp-status cce-edp-status--<?php echo esc_attr( $d['status'] ); ?>">
+					<?php echo 'cancelled' === $d['status'] ? esc_html__( 'This event is cancelled.', 'club-connection-events' ) : esc_html__( 'This event is postponed. A new date is coming.', 'club-connection-events' ); ?>
+				</p>
+			<?php endif; ?>
+
+			<header class="cce-edp-banner<?php echo $img ? ' has-image' : ''; ?>"<?php echo $img ? ' style="background-image:url(' . esc_url( $img ) . ')"' : ''; ?>>
+				<div class="cce-edp-banner-inner">
+					<p class="cce-edp-kicker">
+						<?php echo esc_html( $std && $open ? __( 'Save the date', 'club-connection-events' ) : date_i18n( 'l, F j', $ts ) ); ?>
+					</p>
+					<h1 class="cce-edp-title"><?php echo esc_html( $d['series_title'] ); ?></h1>
+					<?php if ( $d['theme'] ) : ?>
+						<p class="cce-edp-theme"><?php echo esc_html( $d['theme'] ); ?></p>
+					<?php endif; ?>
+					<?php if ( $primary ) : ?>
+						<p class="cce-edp-banner-cta"><?php echo $primary; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></p>
+					<?php endif; ?>
+				</div>
+			</header>
+
+			<dl class="cce-edp-strip">
+				<div>
+					<dt><?php esc_html_e( 'When', 'club-connection-events' ); ?></dt>
+					<dd>
+						<?php echo esc_html( cce_events_format_date( $d['date'] ) ); ?>
+						<span><?php echo esc_html( $time ? $time : __( 'Time to come', 'club-connection-events' ) ); ?><?php echo $sched ? ' &middot; ' . esc_html( $sched ) : ''; ?></span>
+					</dd>
+				</div>
+				<div>
+					<dt><?php esc_html_e( 'Where', 'club-connection-events' ); ?></dt>
+					<dd>
+						<?php echo esc_html( $host ? $host['name'] : __( 'Location announced soon', 'club-connection-events' ) ); ?>
+						<?php if ( $host && ( $host['address'] || $host['city'] ) ) : ?>
+							<span><?php echo esc_html( trim( $host['address'] . ( $host['address'] && $host['city'] ? ', ' : '' ) . $host['city'] ) ); ?></span>
+						<?php endif; ?>
+					</dd>
+				</div>
+				<div>
+					<dt><?php esc_html_e( 'Admission', 'club-connection-events' ); ?></dt>
+					<dd><?php echo esc_html( $tix_line ? $tix_line : ( $paid ? __( 'Ticketed', 'club-connection-events' ) : __( 'Free to attend', 'club-connection-events' ) ) ); ?></dd>
+				</div>
+			</dl>
 		<?php endif; ?>
 
-		<section class="cce-ed-hero">
-			<div class="cce-ed-hero-text">
-				<?php if ( $std && $open ) : ?>
-					<p class="cce-ed-flag"><?php esc_html_e( 'Save the date', 'club-connection-events' ); ?></p>
-				<?php endif; ?>
-				<p class="cce-ed-eyebrow"><a href="<?php echo esc_url( $d['series_url'] ); ?>"><?php echo esc_html( $d['series_title'] ); ?></a></p>
-				<h1 class="cce-ed-title"><?php echo esc_html( $long_date ); ?></h1>
-				<?php if ( $d['theme'] ) : ?>
-					<p class="cce-ed-theme"><?php echo esc_html( $d['theme'] ); ?></p>
+		<?php if ( in_array( $part, array( 'all', 'host', 'rsvp' ), true ) ) : ?>
+		<div class="cce-edp-body">
+
+			<?php if ( in_array( $part, array( 'all', 'host' ), true ) ) : ?>
+			<div class="cce-edp-main">
+				<?php if ( '' !== trim( wp_strip_all_tags( $about ) ) || $d['details'] || $d['summary'] ) : ?>
+					<section class="cce-edp-about">
+						<h2 class="cce-edp-h2"><?php esc_html_e( 'About the event', 'club-connection-events' ); ?></h2>
+						<?php if ( '' !== trim( wp_strip_all_tags( $about ) ) ) : ?>
+							<div class="cce-edp-prose"><?php echo wp_kses_post( wpautop( $about ) ); ?></div>
+						<?php elseif ( $d['summary'] ) : ?>
+							<div class="cce-edp-prose"><p><?php echo esc_html( $d['summary'] ); ?></p></div>
+						<?php endif; ?>
+						<?php if ( $d['details'] ) : ?>
+							<div class="cce-edp-prose cce-edp-details"><?php echo wp_kses_post( wpautop( $d['details'] ) ); ?></div>
+						<?php endif; ?>
+					</section>
 				<?php endif; ?>
 
-				<dl class="cce-ed-facts">
-					<div>
-						<dt><?php esc_html_e( 'When', 'club-connection-events' ); ?></dt>
-						<dd><?php echo esc_html( $start ? $start : __( 'Time to come', 'club-connection-events' ) ); ?>
-						<?php
-						if ( $sched ) :
-							?>
-							<br><?php echo esc_html( $sched ); ?><?php endif; ?></dd>
-					</div>
-					<div>
-						<dt><?php esc_html_e( 'Where', 'club-connection-events' ); ?></dt>
-						<dd<?php echo $host ? '' : ' class="cce-ed-tba"'; ?>><?php echo esc_html( $where_1 ); ?>
-						<?php
-						if ( $where_2 ) :
-							?>
-							<br><?php echo esc_html( $where_2 ); ?><?php endif; ?></dd>
-					</div>
-					<div>
-						<dt><?php esc_html_e( 'Admission', 'club-connection-events' ); ?></dt>
-						<dd><?php echo esc_html( $tix_line ? $tix_line : ( $paid ? __( 'Ticketed', 'club-connection-events' ) : __( 'Free to attend', 'club-connection-events' ) ) ); ?></dd>
-					</div>
-				</dl>
+				<section class="cce-edp-where">
+					<h2 class="cce-edp-h2"><?php esc_html_e( 'Where', 'club-connection-events' ); ?></h2>
+					<?php if ( $host ) : ?>
+						<p class="cce-edp-venue"><?php echo esc_html( $host['name'] ); ?></p>
+						<?php if ( $host['address'] || $host['city'] ) : ?>
+							<p><?php echo esc_html( $host['address'] ); ?><?php echo $host['address'] && $host['city'] ? '<br>' : ''; ?><?php echo esc_html( $host['city'] ); ?></p>
+						<?php endif; ?>
+						<?php if ( $d['venue_note'] ) : ?>
+							<p><?php echo esc_html( $d['venue_note'] ); ?></p>
+						<?php endif; ?>
+						<?php if ( $host['people'] ) : ?>
+							<p>
+								<?php
+								/* translators: %s: host names. */
+								echo esc_html( sprintf( __( 'Hosted by %s', 'club-connection-events' ), cce_events_join_names( $host['people'] ) ) );
+								?>
+							</p>
+						<?php endif; ?>
+						<?php if ( $host['access'] ) : ?>
+							<p class="cce-edp-note"><?php echo esc_html( $host['access'] ); ?></p>
+						<?php endif; ?>
+						<?php if ( $map_url ) : ?>
+							<p><a class="cce-edp-link" href="<?php echo esc_url( $map_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Map and directions', 'club-connection-events' ); ?></a></p>
+						<?php endif; ?>
+					<?php else : ?>
+						<p><?php esc_html_e( 'The location for this date is coming soon. Add it to your calendar now and the details will fill in once they are set.', 'club-connection-events' ); ?></p>
+					<?php endif; ?>
+				</section>
 
 				<?php if ( $open ) : ?>
-					<p class="cce-ed-actions">
-						<?php if ( 'external' === $tix ) : ?>
-							<a class="cce-btn" href="<?php echo esc_url( $d['ticket_url'] ); ?>"><?php esc_html_e( 'Get tickets', 'club-connection-events' ); ?></a>
-						<?php elseif ( 'on_sale' === $tix ) : ?>
-							<a class="cce-btn" href="#tickets"><?php esc_html_e( 'Get tickets', 'club-connection-events' ); ?></a>
-						<?php elseif ( 'sold_out' === $tix ) : ?>
-							<span class="cce-btn cce-btn--quiet cce-btn--off"><?php esc_html_e( 'Sold out', 'club-connection-events' ); ?></span>
-						<?php elseif ( $rsvp ) : ?>
-							<a class="cce-btn" href="#rsvp"><?php esc_html_e( 'RSVP', 'club-connection-events' ); ?></a>
-						<?php endif; ?>
-						<a class="cce-btn<?php echo $std ? '' : ' cce-btn--quiet'; ?>" href="<?php echo esc_url( $cal_url ); ?>"><?php esc_html_e( 'Add to calendar', 'club-connection-events' ); ?></a>
-					</p>
-
-					<div class="cce-ed-share">
-						<span class="cce-ed-share-label"><?php esc_html_e( 'Invite a friend', 'club-connection-events' ); ?></span>
-						<button type="button" class="cce-ed-share-btn" data-cce-copy="<?php echo esc_url( $d['url'] ); ?>" aria-label="<?php esc_attr_e( 'Copy the link to this date', 'club-connection-events' ); ?>">
+					<div class="cce-edp-share">
+						<span class="cce-edp-share-label"><?php esc_html_e( 'Bring a friend', 'club-connection-events' ); ?></span>
+						<button type="button" class="cce-edp-share-btn" data-cce-copy="<?php echo esc_url( $d['url'] ); ?>" aria-label="<?php esc_attr_e( 'Copy the link to this date', 'club-connection-events' ); ?>">
 							<?php echo cce_events_icon( 'link' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed SVG. ?>
 							<span class="cce-share-label"><?php esc_html_e( 'Copy link', 'club-connection-events' ); ?></span>
 						</button>
-						<a class="cce-ed-share-btn" href="<?php echo esc_url( $sms_url, array( 'sms' ) ); ?>">
+						<a class="cce-edp-share-btn" href="<?php echo esc_url( $sms_url, array( 'sms' ) ); ?>">
 							<?php echo cce_events_icon( 'text' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed SVG. ?>
 							<?php esc_html_e( 'Text', 'club-connection-events' ); ?>
 						</a>
-						<a class="cce-ed-share-btn" href="<?php echo esc_url( $mail_url, array( 'mailto' ) ); ?>">
+						<a class="cce-edp-share-btn" href="<?php echo esc_url( $mail_url, array( 'mailto' ) ); ?>">
 							<?php echo cce_events_icon( 'email' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed SVG. ?>
 							<?php esc_html_e( 'Email', 'club-connection-events' ); ?>
 						</a>
 					</div>
 				<?php endif; ?>
 			</div>
-
-			<?php if ( $d['image_id'] ) : ?>
-				<div class="cce-ed-hero-media">
-					<?php echo wp_get_attachment_image( $d['image_id'], 'large', false, array( 'alt' => $host ? esc_attr( $host['name'] ) : '' ) ); ?>
-				</div>
 			<?php endif; ?>
-		</section>
-		<?php endif; ?>
 
-		<?php if ( in_array( $part, array( 'all', 'host' ), true ) ) : ?>
-			<?php if ( $host ) : ?>
-			<section class="cce-ed-host">
-				<article class="cce-ed-host-story">
-					<p class="cce-ed-kicker"><?php esc_html_e( 'Where', 'club-connection-events' ); ?></p>
-					<h2 class="cce-ed-h2">
-						<a href="<?php echo esc_url( get_permalink( $host['id'] ) ); ?>"><?php echo esc_html( $host['name'] ); ?></a>
-					</h2>
-					<?php if ( $host['people'] ) : ?>
-						<p class="cce-ed-people">
-							<?php
-							/* translators: %s: host names. */
-							echo esc_html( sprintf( __( 'Hosted by %s', 'club-connection-events' ), cce_events_join_names( $host['people'] ) ) );
-							?>
-						</p>
-					<?php endif; ?>
-					<?php if ( $host['blurb'] ) : ?>
-						<p><?php echo esc_html( $host['blurb'] ); ?></p>
-					<?php endif; ?>
-					<?php if ( $d['details'] ) : ?>
-						<div class="cce-ed-details"><?php echo wp_kses_post( wpautop( $d['details'] ) ); ?></div>
-					<?php endif; ?>
-				</article>
-
-				<aside class="cce-ed-aside">
-					<div>
-						<p class="cce-ed-label"><?php esc_html_e( 'Address', 'club-connection-events' ); ?></p>
-						<p><?php echo esc_html( $host['address'] ); ?><br><?php echo esc_html( $host['city'] ); ?></p>
-						<?php if ( $d['venue_note'] ) : ?>
-							<p><?php echo esc_html( $d['venue_note'] ); ?></p>
-						<?php endif; ?>
-						<?php if ( $host['map_url'] ) : ?>
-							<p><a href="<?php echo esc_url( $host['map_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Map and directions', 'club-connection-events' ); ?></a></p>
-						<?php endif; ?>
-					</div>
-					<?php if ( $host['access'] ) : ?>
-						<div>
-							<p class="cce-ed-label"><?php esc_html_e( 'Getting there', 'club-connection-events' ); ?></p>
-							<p><?php echo esc_html( $host['access'] ); ?></p>
-						</div>
-					<?php endif; ?>
-					<?php if ( $d['summary'] ) : ?>
-						<div>
-							<p class="cce-ed-label"><?php esc_html_e( 'The event', 'club-connection-events' ); ?></p>
-							<p><?php echo esc_html( $d['summary'] ); ?></p>
-						</div>
-					<?php endif; ?>
-				</aside>
-			</section>
-		<?php else : ?>
-			<section class="cce-ed-std">
-				<p class="cce-ed-kicker"><?php esc_html_e( 'Save the date', 'club-connection-events' ); ?></p>
-				<p><?php esc_html_e( 'The location for this date is coming soon. Add it to your calendar now and the details will fill in once they are set. RSVPs and tickets open then too.', 'club-connection-events' ); ?></p>
-				<?php if ( $d['details'] ) : ?>
-					<div class="cce-ed-details"><?php echo wp_kses_post( wpautop( $d['details'] ) ); ?></div>
-				<?php endif; ?>
-			</section>
-		<?php endif; ?>
-		<?php endif; ?>
-
-		<?php if ( in_array( $part, array( 'all', 'rsvp' ), true ) ) : ?>
-			<?php
-			if ( $paid && function_exists( 'cce_events_ticket_box' ) ) {
-				echo cce_events_ticket_box( $d ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside.
-			}
-			?>
-			<?php echo cce_events_rsvp_box( $d ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
-		<?php endif; ?>
-
-		<?php if ( in_array( $part, array( 'all', 'more' ), true ) ) : ?>
-			<?php if ( $more ) : ?>
-			<section class="cce-ed-more">
-				<h2 class="cce-ed-h2">
+			<?php if ( in_array( $part, array( 'all', 'rsvp' ), true ) ) : ?>
+			<aside class="cce-edp-side">
+				<div class="cce-edp-side-inner">
 					<?php
-					/* translators: %s: series name. */
+					$box = '';
+					if ( $paid && function_exists( 'cce_events_ticket_box' ) ) {
+						$box .= cce_events_ticket_box( $d );
+					}
+					$box .= cce_events_rsvp_box( $d );
+					echo $box; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside.
+					?>
+					<?php if ( '' === $box && $open && 'external' === $tix ) : ?>
+						<div class="cce-edp-card"><p><?php echo $primary; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></p></div>
+					<?php elseif ( '' === $box && $open ) : ?>
+						<div class="cce-edp-card">
+							<p class="cce-edp-card-title"><?php echo esc_html( $paid ? __( 'Tickets', 'club-connection-events' ) : __( 'Free to attend', 'club-connection-events' ) ); ?></p>
+							<p><?php echo esc_html( 'sold_out' === $tix ? __( 'This date is sold out.', 'club-connection-events' ) : __( 'No reservation needed. We look forward to seeing you.', 'club-connection-events' ) ); ?></p>
+						</div>
+					<?php endif; ?>
+					<?php if ( $open ) : ?>
+						<p class="cce-edp-cal"><a class="cce-edp-link" href="<?php echo esc_url( $cal_url ); ?>"><?php esc_html_e( 'Add to calendar', 'club-connection-events' ); ?></a></p>
+					<?php endif; ?>
+				</div>
+			</aside>
+			<?php endif; ?>
+
+		</div>
+		<?php endif; ?>
+
+		<?php if ( $more ) : ?>
+			<section class="cce-edp-more">
+				<h2 class="cce-edp-h2">
+					<?php
+					/* translators: %s: event name. */
 					echo esc_html( sprintf( __( 'More %s dates', 'club-connection-events' ), $d['series_title'] ) );
 					?>
 				</h2>
-				<div class="cce-ed-more-grid">
+				<div class="cce-edp-more-grid">
 					<?php foreach ( $more as $m ) : ?>
 						<?php $mts = strtotime( $m['date'] . ' 12:00:00' ); ?>
-						<a class="cce-ed-more-item" href="<?php echo esc_url( $m['url'] ); ?>">
-							<span class="cce-ev-date" aria-hidden="true">
-								<span class="cce-ev-month"><?php echo esc_html( date_i18n( 'M', $mts ) ); ?></span>
-								<span class="cce-ev-day"><?php echo esc_html( date_i18n( 'j', $mts ) ); ?></span>
-							</span>
-							<span class="cce-ed-more-text">
-								<span><?php echo esc_html( cce_events_format_date( $m['date'] ) ); ?></span>
-								<span class="<?php echo $m['host'] ? '' : 'cce-ed-tba'; ?>"><?php echo $m['host'] ? esc_html( $m['host']['name'] ) : esc_html__( 'Location announced soon', 'club-connection-events' ); ?></span>
-							</span>
+						<a class="cce-edp-more-item" href="<?php echo esc_url( $m['url'] ); ?>">
+							<span class="cce-edp-more-date"><?php echo esc_html( date_i18n( 'M j', $mts ) ); ?></span>
+							<span><?php echo esc_html( date_i18n( 'l', $mts ) ); ?><?php echo $m['host'] ? ' &middot; ' . esc_html( $m['host']['name'] ) : ''; ?></span>
 						</a>
 					<?php endforeach; ?>
 				</div>
 			</section>
 		<?php endif; ?>
-		<?php endif; ?>
 
 	</div>
 	<?php
-	return ob_get_clean();
+	return (string) ob_get_clean();
 }
+
+/**
+ * Classic themes: Event Dates get the plugin's own full-width template, so
+ * the theme's post title, byline and blog sidebar stay off the page. Block
+ * themes keep their template and get the page through the_content.
+ *
+ * @param string $template Template path.
+ * @return string
+ */
+function cce_events_event_date_template( $template ) {
+	if ( is_singular( 'cce_event_date' ) && ! cce_events_is_block_theme() ) {
+		$file = CCE_EVENTS_PATH . 'templates/single-cce_event_date.php';
+		if ( file_exists( $file ) ) {
+			return $file;
+		}
+	}
+	return $template;
+}
+add_filter( 'template_include', 'cce_events_event_date_template', 99 );
+
+/**
+ * Body class for the Event Date template, so themes can tell it apart.
+ *
+ * @param array $classes Classes.
+ * @return array
+ */
+function cce_events_event_date_body_class( $classes ) {
+	if ( is_singular( 'cce_event_date' ) ) {
+		$classes[] = 'cce-event-date-page';
+		$classes[] = 'et_full_width_page';
+		$classes[] = 'et_no_sidebar';
+		$classes   = array_diff( $classes, array( 'et_right_sidebar', 'et_left_sidebar' ) );
+	}
+	return $classes;
+}
+add_filter( 'body_class', 'cce_events_event_date_body_class', 20 );
 
 /**
  * [cce_event_date part="hero"] — one part of the Event Date page, for a page-builder

@@ -84,6 +84,13 @@ function cce_events_settings_save() {
 	$venue = isset( $_POST['cce_events_default_venue'] ) ? absint( $_POST['cce_events_default_venue'] ) : 0;
 	update_option( 'cce_events_default_venue', ( $venue && 'cce_host' === get_post_type( $venue ) ) ? $venue : 0, false );
 
+	foreach ( array( 'cce_events_brand_main', 'cce_events_brand_accent' ) as $key ) {
+		$color = isset( $_POST[ $key ] ) ? sanitize_hex_color( wp_unslash( $_POST[ $key ] ) ) : '';
+		update_option( $key, $color ? $color : '', false );
+	}
+	$font = isset( $_POST['cce_events_brand_heading_font'] ) ? sanitize_text_field( wp_unslash( $_POST['cce_events_brand_heading_font'] ) ) : '';
+	update_option( 'cce_events_brand_heading_font', preg_replace( '/[^A-Za-z0-9 \-]/', '', $font ), false );
+
 	$notify = isset( $_POST['cce_events_notify_email'] ) ? sanitize_email( wp_unslash( $_POST['cce_events_notify_email'] ) ) : '';
 	update_option( 'cce_events_notify_email', is_email( $notify ) ? $notify : '', false );
 
@@ -130,6 +137,26 @@ function cce_events_settings_page() {
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="cce_events_save_settings">
 			<?php wp_nonce_field( 'cce_events_settings', 'cce_events_settings_nonce' ); ?>
+
+			<h2><?php esc_html_e( 'Brand', 'club-connection-events' ); ?></h2>
+			<p><?php esc_html_e( 'Colors and heading font for event pages, the events listing and the ticket box. Leave blank for the defaults.', 'club-connection-events' ); ?></p>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="cce_events_brand_main"><?php esc_html_e( 'Main color', 'club-connection-events' ); ?></label></th>
+					<td><input type="text" id="cce_events_brand_main" name="cce_events_brand_main" class="small-text" style="width:8em" value="<?php echo esc_attr( (string) get_option( 'cce_events_brand_main', '' ) ); ?>" placeholder="#3b2f28">
+					<p class="description"><?php esc_html_e( 'Banners without a photo, the ticket and RSVP box.', 'club-connection-events' ); ?></p></td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="cce_events_brand_accent"><?php esc_html_e( 'Accent color', 'club-connection-events' ); ?></label></th>
+					<td><input type="text" id="cce_events_brand_accent" name="cce_events_brand_accent" class="small-text" style="width:8em" value="<?php echo esc_attr( (string) get_option( 'cce_events_brand_accent', '' ) ); ?>" placeholder="#b08d57">
+					<p class="description"><?php esc_html_e( 'Buttons, labels and links.', 'club-connection-events' ); ?></p></td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="cce_events_brand_heading_font"><?php esc_html_e( 'Heading font', 'club-connection-events' ); ?></label></th>
+					<td><input type="text" id="cce_events_brand_heading_font" name="cce_events_brand_heading_font" class="regular-text" value="<?php echo esc_attr( (string) get_option( 'cce_events_brand_heading_font', '' ) ); ?>" placeholder="<?php esc_attr_e( 'Same as the theme', 'club-connection-events' ); ?>">
+					<p class="description"><?php esc_html_e( 'A font the theme already loads, by name, for example Spectral.', 'club-connection-events' ); ?></p></td>
+				</tr>
+			</table>
 
 			<h2><?php esc_html_e( 'Venue', 'club-connection-events' ); ?></h2>
 			<table class="form-table" role="presentation">
@@ -215,3 +242,29 @@ function cce_events_settings_page() {
 	</div>
 	<?php
 }
+
+/**
+ * Brand settings as CSS custom properties, printed right after the plugin's
+ * stylesheet so they win over its defaults.
+ */
+function cce_events_brand_css() {
+	$vars = array();
+	$main = sanitize_hex_color( (string) get_option( 'cce_events_brand_main', '' ) );
+	$acc  = sanitize_hex_color( (string) get_option( 'cce_events_brand_accent', '' ) );
+	$font = preg_replace( '/[^A-Za-z0-9 \-]/', '', (string) get_option( 'cce_events_brand_heading_font', '' ) );
+	if ( $main ) {
+		$vars[] = '--cce-blue:' . $main;
+		$vars[] = '--cce-blue-dark:' . $main;
+	}
+	if ( $acc ) {
+		$vars[] = '--cce-gold:' . $acc;
+		$vars[] = '--cce-copper:' . $acc;
+	}
+	if ( $font ) {
+		$vars[] = '--cce-heading-font:"' . $font . '",Georgia,serif';
+	}
+	if ( $vars ) {
+		wp_add_inline_style( 'cce-events-listing', '.cce-evlist,.cce-evrot,.cce-venue,.cce-edp,.cce-occ,.cce-ed,.cce-evsub,.cce-hub-next,.cce-hub-coming,.cce-hub-empty,.cce-me{' . implode( ';', $vars ) . '}' );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'cce_events_brand_css', 15 );

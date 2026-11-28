@@ -17,7 +17,7 @@
                 "id": ""
             },
             "post_type": [
-                "event"
+                "cce_event"
             ],
             "return_format": "id",
             "ui": 1,
@@ -283,6 +283,37 @@
             "append": ""
         },
         {
+            "key": "field_cce_occ_club_limit",
+            "label": "Club tickets per member",
+            "name": "cce_occ_club_limit",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "Leave blank to use the event's number.",
+            "required": false,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_cce_occ_admission",
+                        "operator": "==",
+                        "value": "paid"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": 25,
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": 0,
+            "max": "",
+            "allow_in_bindings": 0,
+            "placeholder": "2",
+            "step": 1,
+            "prepend": "",
+            "append": ""
+        },
+        {
             "key": "field_cce_occ_capacity",
             "label": "Ticket limit",
             "name": "cce_occ_capacity",
@@ -415,5 +446,5 @@
     "display_title": "",
     "allow_ai_access": false,
     "ai_description": "",
-    "modified": 1793663142
+    "modified": 1793663144
 }

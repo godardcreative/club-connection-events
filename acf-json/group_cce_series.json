@@ -209,6 +209,29 @@
             "step": "0.01",
             "prepend": "$",
             "append": ""
+        },
+        {
+            "key": "field_cce_series_club_limit",
+            "label": "Club tickets per member",
+            "name": "cce_series_club_limit",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "How many tickets each active member gets at the club price for each date. Leave blank for no limit. Tickets after that are at the general price.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": 0,
+            "max": "",
+            "allow_in_bindings": 0,
+            "placeholder": "2",
+            "step": 1,
+            "prepend": "",
+            "append": ""
         }
     ],
     "location": [
@@ -232,5 +255,5 @@
     "display_title": "",
     "allow_ai_access": false,
     "ai_description": "",
-    "modified": 1793663143
+    "modified": 1793663144
 }

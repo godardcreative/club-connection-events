@@ -208,6 +208,77 @@ function cce_events_ticket_price_for( $occ_id, $user_id ) {
 }
 
 /**
+ * How many tickets each active member gets at the club price, per date.
+ *
+ * The Event Date's own number wins, then the Event's. Blank on both means no
+ * limit: every ticket an active member buys is at the club price.
+ *
+ * @param int $occ_id Event Date ID.
+ * @return int|null Null for no limit.
+ */
+function cce_events_ticket_club_limit( $occ_id ) {
+	$raw = get_post_meta( $occ_id, 'cce_occ_club_limit', true );
+	if ( '' === (string) $raw || null === $raw ) {
+		$series_id = cce_events_post_id( get_post_meta( $occ_id, 'cce_occ_series', true ) );
+		$raw       = $series_id ? get_post_meta( $series_id, 'cce_series_club_limit', true ) : '';
+	}
+	if ( '' === (string) $raw || null === $raw || ! is_numeric( $raw ) ) {
+		return null;
+	}
+	return max( 0, (int) $raw );
+}
+
+/**
+ * Club-price tickets a member already holds for one date, from earlier
+ * orders that are paid or on hold.
+ *
+ * @param int $occ_id  Event Date ID.
+ * @param int $user_id User ID.
+ * @return int
+ */
+function cce_events_ticket_club_used( $occ_id, $user_id ) {
+	if ( ! $user_id || ! function_exists( 'wc_get_orders' ) ) {
+		return 0;
+	}
+	$used   = 0;
+	$orders = wc_get_orders(
+		array(
+			'customer_id' => (int) $user_id,
+			'status'      => array( 'processing', 'completed', 'on-hold' ),
+			'limit'       => -1,
+		)
+	);
+	foreach ( $orders as $order ) {
+		foreach ( $order->get_items() as $line ) {
+			if ( (int) $line->get_meta( '_cce_event_id' ) === (int) $occ_id ) {
+				$used += (int) $line->get_meta( '_cce_club_qty' );
+			}
+		}
+	}
+	return $used;
+}
+
+/**
+ * How many more club-price tickets this person can get for one date.
+ *
+ * @param int $occ_id  Event Date ID.
+ * @param int $user_id User ID.
+ * @return int|null 0 when none (not an active member, or no club price),
+ *                  null when an active member has no limit.
+ */
+function cce_events_ticket_club_allowance( $occ_id, $user_id ) {
+	$mine = cce_events_ticket_price_for( $occ_id, $user_id );
+	if ( 'club' !== $mine['type'] ) {
+		return 0;
+	}
+	$limit = cce_events_ticket_club_limit( $occ_id );
+	if ( null === $limit ) {
+		return null;
+	}
+	return max( 0, $limit - cce_events_ticket_club_used( $occ_id, $user_id ) );
+}
+
+/**
  * Tickets sold so far.
  *
  * @param int $occ_id Event Date ID.
@@ -284,6 +355,37 @@ function cce_events_ticket_format( $price ) {
 }
 
 /**
+ * The club offer in a few words: "Free for club members",
+ * "2 free tickets per club membership", "Club $35", "Club $35, up to 2".
+ *
+ * @param int  $occ_id Event Date ID.
+ * @param bool $long   Longer wording, for the ticket box.
+ * @return string Empty when there is no club price.
+ */
+function cce_events_ticket_club_phrase( $occ_id, $long = false ) {
+	$club  = cce_events_ticket_club_price( $occ_id );
+	$gen   = cce_events_ticket_price( $occ_id );
+	$limit = cce_events_ticket_club_limit( $occ_id );
+	if ( null === $club || ( null !== $gen && $club >= $gen ) ) {
+		return '';
+	}
+	if ( $club <= 0 ) {
+		if ( null === $limit ) {
+			return __( 'Free for club members', 'club-connection-events' );
+		}
+		/* translators: %d: tickets. */
+		return sprintf( _n( '%d free ticket per club membership', '%d free tickets per club membership', $limit, 'club-connection-events' ), $limit );
+	}
+	$price = cce_events_ticket_format( $club );
+	if ( null === $limit ) {
+		/* translators: %s: club price. */
+		return $long ? sprintf( __( 'Club members: %s per person', 'club-connection-events' ), $price ) : sprintf( __( 'Club %s', 'club-connection-events' ), $price );
+	}
+	/* translators: 1: club price, 2: tickets. */
+	return sprintf( _n( 'Club members: %1$s for up to %2$d ticket', 'Club members: %1$s each for up to %2$d tickets', $limit, 'club-connection-events' ), $price, $limit );
+}
+
+/**
  * One line for the Admission fact: "$25 · Includes a glass of wine".
  *
  * @param array $d Event Date data.
@@ -294,11 +396,10 @@ function cce_events_ticket_summary( array $d ) {
 	if ( in_array( $state, array( 'none', 'external' ), true ) ) {
 		return '';
 	}
-	$out  = cce_events_ticket_format( (float) cce_events_ticket_price( $d['id'] ) );
-	$club = cce_events_ticket_club_price( $d['id'] );
-	if ( null !== $club ) {
-		/* translators: %s: club price. */
-		$out .= ' · ' . sprintf( __( 'Club %s', 'club-connection-events' ), cce_events_ticket_format( $club ) );
+	$out    = cce_events_ticket_format( (float) cce_events_ticket_price( $d['id'] ) );
+	$phrase = cce_events_ticket_club_phrase( $d['id'] );
+	if ( '' !== $phrase ) {
+		$out .= ' · ' . $phrase;
 	}
 	$includes = trim( (string) get_post_meta( $d['id'], 'cce_occ_ticket_includes', true ) );
 	return $includes ? $out . ' · ' . $includes : $out;
@@ -323,7 +424,10 @@ function cce_events_ticket_box( array $d ) {
 	$general  = (float) cce_events_ticket_price( $d['id'] );
 	$club     = cce_events_ticket_club_price( $d['id'] );
 	$mine     = cce_events_ticket_price_for( $d['id'], get_current_user_id() );
-	$price    = null === $mine['price'] ? $general : (float) $mine['price'];
+	$allow    = cce_events_ticket_club_allowance( $d['id'], get_current_user_id() );
+	$limit    = cce_events_ticket_club_limit( $d['id'] );
+	$club_ea  = 'club' === $mine['type'] && null !== $mine['price'] ? (float) $mine['price'] : $general;
+	$price    = ( 'club' === $mine['type'] && 0 !== $allow ) ? $club_ea : $general;
 	$member   = cce_events_club_member( get_current_user_id() );
 	$includes = trim( (string) get_post_meta( $d['id'], 'cce_occ_ticket_includes', true ) );
 	$left     = cce_events_tickets_left( $d['id'] );
@@ -340,15 +444,35 @@ function cce_events_ticket_box( array $d ) {
 			<?php if ( null !== $club && $club < $general ) : ?>
 				<p class="cce-tix-club">
 					<?php
-					/* translators: %s: club price. */
-					echo esc_html( sprintf( __( 'Club members: %s per person', 'club-connection-events' ), cce_events_ticket_format( $club ) ) );
+					echo esc_html( cce_events_ticket_club_phrase( $d['id'], true ) );
 					?>
 				</p>
 				<?php if ( 'club' === $mine['type'] ) : ?>
 					<p class="cce-tix-club-note">
 						<?php
-						/* translators: %s: club tier name. */
-						echo esc_html( sprintf( __( 'You are in %s, so your tickets are at the club price.', 'club-connection-events' ), $member['tier_name'] ) );
+						if ( null === $allow ) {
+							/* translators: %s: club tier name. */
+							echo esc_html( sprintf( __( 'You are in %s, so your tickets are at the club price.', 'club-connection-events' ), $member['tier_name'] ) );
+						} elseif ( $allow > 0 ) {
+							echo esc_html(
+								sprintf(
+									/* translators: 1: tier, 2: tickets, 3: general price. */
+									_n( 'You are in %1$s, so %2$d ticket is at the club price. Any more are %3$s each.', 'You are in %1$s, so %2$d tickets are at the club price. Any more are %3$s each.', $allow, 'club-connection-events' ),
+									$member['tier_name'],
+									$allow,
+									cce_events_ticket_format( $general )
+								)
+							);
+						} else {
+							echo esc_html(
+								sprintf(
+									/* translators: 1: tickets, 2: general price. */
+									_n( 'You have used your %1$d club ticket for this date. More tickets are %2$s each.', 'You have used your %1$d club tickets for this date. More tickets are %2$s each.', (int) $limit, 'club-connection-events' ),
+									(int) $limit,
+									cce_events_ticket_format( $general )
+								)
+							);
+						}
 						?>
 					</p>
 				<?php elseif ( 'paused' === $member['status'] ) : ?>
@@ -423,20 +547,21 @@ function cce_events_ticket_box( array $d ) {
 							</div>
 						<?php endfor; ?>
 					</fieldset>
-					<p><button type="submit" class="cce-btn cce-tix-submit" data-price="<?php echo esc_attr( (string) $price ); ?>"><?php echo esc_html( sprintf( /* translators: %s: total. */ __( 'Get tickets · %s', 'club-connection-events' ), cce_events_ticket_format( $price ) ) ); ?></button></p>
+					<p><button type="submit" class="cce-btn cce-tix-submit" data-price="<?php echo esc_attr( (string) $general ); ?>" data-club="<?php echo esc_attr( (string) $club_ea ); ?>" data-allow="<?php echo esc_attr( (string) ( 'club' === $mine['type'] ? ( null === $allow ? 99 : $allow ) : 0 ) ); ?>"><?php echo esc_html( sprintf( /* translators: %s: total. */ __( 'Get tickets · %s', 'club-connection-events' ), $price > 0 ? cce_events_ticket_format( $price ) : __( 'Free', 'club-connection-events' ) ) ); ?></button></p>
 				</form>
 				<script>
 				(function () {
 					var f = document.querySelector('[data-cce-tix="<?php echo esc_js( $uid ); ?>"]');
 					if (!f) { return; }
 					var q = f.querySelector('select'), set = f.querySelector('.cce-tix-guests'), b = f.querySelector('.cce-tix-submit');
-					var p = parseFloat(b.getAttribute('data-price')) || 0, sym = <?php echo wp_json_encode( function_exists( 'get_woocommerce_currency_symbol' ) ? html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ) : '$' ); ?>;
-					function money(v) { return sym + (v % 1 ? v.toFixed(2) : String(v)); }
+					var p = parseFloat(b.getAttribute('data-price')) || 0, c = parseFloat(b.getAttribute('data-club')), a = parseInt(b.getAttribute('data-allow'), 10) || 0, sym = <?php echo wp_json_encode( function_exists( 'get_woocommerce_currency_symbol' ) ? html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ) : '$' ); ?>;
+					function money(v) { return v <= 0 ? <?php echo wp_json_encode( __( 'Free', 'club-connection-events' ) ); ?> : sym + (v % 1 ? v.toFixed(2) : String(v)); }
 					function sync() {
 						var n = parseInt(q.value, 10) || 1;
 						set.hidden = n < 2;
 						f.querySelectorAll('.cce-tix-guest').forEach(function (g) { g.hidden = parseInt(g.getAttribute('data-guest'), 10) >= n; });
-						b.textContent = b.textContent.replace(/·.*$/, '· ' + money(p * n));
+						var k = Math.min(n, a), t = (isNaN(c) ? p : c) * k + p * (n - k);
+						b.textContent = b.textContent.replace(/·.*$/, '· ' + money(Math.round(t * 100) / 100));
 					}
 					q.addEventListener('change', sync);
 					sync();
@@ -516,7 +641,9 @@ function cce_events_ticket_add() {
 add_action( 'wp_loaded', 'cce_events_ticket_add', 25 );
 
 /**
- * Price each ticket line from its Event Date.
+ * Price each ticket line at the general price from its Event Date. The club
+ * price comes off as a cart discount (cce_events_ticket_club_fee), which can
+ * cover some tickets on a line and not others.
  *
  * @param WC_Cart $cart Cart.
  */
@@ -524,16 +651,75 @@ function cce_events_ticket_set_prices( $cart ) {
 	if ( is_admin() && ! wp_doing_ajax() ) {
 		return;
 	}
-	$user_id = get_current_user_id();
 	foreach ( $cart->get_cart() as $item ) {
 		if ( empty( $item['cce_event_id'] ) ) {
 			continue;
 		}
-		$mine = cce_events_ticket_price_for( (int) $item['cce_event_id'], $user_id );
-		$item['data']->set_price( null === $mine['price'] ? 0 : $mine['price'] );
+		$general = cce_events_ticket_price( (int) $item['cce_event_id'] );
+		$item['data']->set_price( null === $general ? 0 : $general );
 	}
 }
 add_action( 'woocommerce_before_calculate_totals', 'cce_events_ticket_set_prices', 20 );
+
+/**
+ * Club tickets in the cart, per date: how many get the club price and how
+ * much comes off. Worked out again on every total, so signing in at checkout
+ * applies it and signing out removes it.
+ *
+ * @param WC_Cart $cart Cart.
+ * @return array occ_id => array( qty, club_qty, discount ).
+ */
+function cce_events_ticket_club_split( $cart ) {
+	$user_id = get_current_user_id();
+	$want    = array();
+	foreach ( $cart->get_cart() as $item ) {
+		if ( ! empty( $item['cce_event_id'] ) ) {
+			$occ_id          = (int) $item['cce_event_id'];
+			$want[ $occ_id ] = ( isset( $want[ $occ_id ] ) ? $want[ $occ_id ] : 0 ) + (int) $item['quantity'];
+		}
+	}
+	$out = array();
+	foreach ( $want as $occ_id => $qty ) {
+		$allow          = cce_events_ticket_club_allowance( $occ_id, $user_id );
+		$club_n         = null === $allow ? $qty : min( $qty, $allow );
+		$mine           = cce_events_ticket_price_for( $occ_id, $user_id );
+		$general        = (float) cce_events_ticket_price( $occ_id );
+		$off            = ( $club_n > 0 && null !== $mine['price'] ) ? round( max( 0, $general - (float) $mine['price'] ) * $club_n, 2 ) : 0;
+		$out[ $occ_id ] = array(
+			'qty'      => $qty,
+			'club_qty' => $off > 0 ? $club_n : 0,
+			'discount' => $off,
+		);
+	}
+	return $out;
+}
+
+/**
+ * Take the club price off as one discount line per date.
+ *
+ * @param WC_Cart $cart Cart.
+ */
+function cce_events_ticket_club_fee( $cart ) {
+	if ( is_admin() && ! wp_doing_ajax() ) {
+		return;
+	}
+	foreach ( cce_events_ticket_club_split( $cart ) as $occ_id => $split ) {
+		if ( $split['discount'] <= 0 ) {
+			continue;
+		}
+		$cart->add_fee(
+			sprintf(
+				/* translators: 1: number of tickets, 2: event and date. */
+				_n( 'Club member ticket (%1$d), %2$s', 'Club member tickets (%1$d), %2$s', $split['club_qty'], 'club-connection-events' ),
+				$split['club_qty'],
+				cce_events_ticket_label( $occ_id )
+			),
+			-1 * $split['discount'],
+			false
+		);
+	}
+}
+add_action( 'woocommerce_cart_calculate_fees', 'cce_events_ticket_club_fee' );
 
 /**
  * Keep other discounts off the ticket price.
@@ -704,13 +890,24 @@ function cce_events_ticket_order_line( $line, $key, $values ) {
 	if ( empty( $values['cce_event_id'] ) ) {
 		return;
 	}
+	static $club_left = null;
+	if ( null === $club_left ) {
+		$club_left = array();
+		foreach ( cce_events_ticket_club_split( WC()->cart ) as $id => $split ) {
+			$club_left[ $id ] = $split['club_qty'];
+		}
+	}
 	$occ_id = (int) $values['cce_event_id'];
-	$mine   = cce_events_ticket_price_for( $occ_id, get_current_user_id() );
+	$club_n = isset( $club_left[ $occ_id ] ) ? min( (int) $values['quantity'], $club_left[ $occ_id ] ) : 0;
+	if ( $club_n > 0 ) {
+		$club_left[ $occ_id ] -= $club_n;
+	}
 	$line->set_name( cce_events_ticket_label( $occ_id ) );
 	$line->add_meta_data( '_cce_event_id', $occ_id, true );
-	$line->add_meta_data( '_cce_price_type', $mine['type'], true );
-	if ( 'club' === $mine['type'] ) {
-		$line->add_meta_data( __( 'Price', 'club-connection-events' ), __( 'Club member', 'club-connection-events' ), true );
+	$line->add_meta_data( '_cce_club_qty', $club_n, true );
+	$line->add_meta_data( '_cce_price_type', $club_n > 0 ? 'club' : 'general', true );
+	if ( $club_n > 0 ) {
+		$line->add_meta_data( __( 'Club member tickets', 'club-connection-events' ), $club_n, true );
 	}
 	if ( ! empty( $values['cce_guests'] ) ) {
 		$line->add_meta_data( '_cce_guests', wp_json_encode( $values['cce_guests'] ), true );
