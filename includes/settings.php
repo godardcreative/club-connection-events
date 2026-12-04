@@ -49,6 +49,29 @@ function cce_events_default_venue() {
 }
 
 /**
+ * Do Events take RSVPs unless they say otherwise? On unless an admin turned
+ * it off in Events > Settings. Each Event's own "Take RSVPs" switch still wins
+ * once it has been saved.
+ *
+ * @return bool
+ */
+function cce_events_rsvp_default() {
+	return '0' !== (string) get_option( 'cce_events_rsvp_default', '1' );
+}
+
+/**
+ * New Events open with "Take RSVPs" set to the site default.
+ *
+ * @param array $field ACF field.
+ * @return array
+ */
+function cce_events_rsvp_field_default( $field ) {
+	$field['default_value'] = cce_events_rsvp_default() ? 1 : 0;
+	return $field;
+}
+add_filter( 'acf/load_field/key=field_cce_series_rsvp', 'cce_events_rsvp_field_default' );
+
+/**
  * URL of the settings screen.
  *
  * @return string
@@ -90,6 +113,8 @@ function cce_events_settings_save() {
 	}
 	$font = isset( $_POST['cce_events_brand_heading_font'] ) ? sanitize_text_field( wp_unslash( $_POST['cce_events_brand_heading_font'] ) ) : '';
 	update_option( 'cce_events_brand_heading_font', preg_replace( '/[^A-Za-z0-9 \-]/', '', $font ), false );
+
+	update_option( 'cce_events_rsvp_default', empty( $_POST['cce_events_rsvp_default'] ) ? '0' : '1', false );
 
 	$notify = isset( $_POST['cce_events_notify_email'] ) ? sanitize_email( wp_unslash( $_POST['cce_events_notify_email'] ) ) : '';
 	update_option( 'cce_events_notify_email', is_email( $notify ) ? $notify : '', false );
@@ -181,6 +206,17 @@ function cce_events_settings_page() {
 							<?php endforeach; ?>
 						</select>
 						<p class="description"><?php esc_html_e( 'Used for every Event and date that does not name a venue of its own. Pick a venue on an Event or date only when it happens somewhere else.', 'club-connection-events' ); ?></p>
+					</td>
+				</tr>
+			</table>
+
+			<h2><?php esc_html_e( 'RSVPs', 'club-connection-events' ); ?></h2>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Take RSVPs', 'club-connection-events' ); ?></th>
+					<td>
+						<label><input type="checkbox" id="cce_events_rsvp_default" name="cce_events_rsvp_default" value="1"<?php checked( cce_events_rsvp_default() ); ?>> <?php esc_html_e( 'Free events take RSVPs', 'club-connection-events' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Turn off to list events for promotion only: event pages show the details with no RSVP form, and buttons read Details. One Event can still take RSVPs with its own Take RSVPs switch.', 'club-connection-events' ); ?></p>
 					</td>
 				</tr>
 			</table>

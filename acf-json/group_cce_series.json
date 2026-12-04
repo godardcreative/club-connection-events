@@ -72,7 +72,7 @@
             "name": "cce_series_rsvp",
             "aria-label": "",
             "type": "true_false",
-            "instructions": "On free dates, show an RSVP form so you know how many to expect. Turn off for walk-in events.",
+            "instructions": "On free dates, show an RSVP form so you know how many to expect. Turn off for walk-in events. New Events start with the setting in Events > Settings.",
             "required": false,
             "conditional_logic": false,
             "wrapper": {
@@ -255,5 +255,5 @@
     "display_title": "",
     "allow_ai_access": false,
     "ai_description": "",
-    "modified": 1793663144
+    "modified": 1796427810
 }

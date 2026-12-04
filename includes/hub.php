@@ -168,7 +168,15 @@ function cce_events_next_shortcode( $atts = array() ) {
 								?>
 							</span>
 						<?php endif; ?>
-						<span class="cce-hub-block-cta"><?php echo $d['series_id'] ? ( 'paid' === $d['admission'] ? esc_html__( 'Tickets and details', 'club-connection-events' ) : esc_html__( 'RSVP and details', 'club-connection-events' ) ) : esc_html__( 'Details', 'club-connection-events' ); ?> &rarr;</span>
+						<span class="cce-hub-block-cta"><?php
+							if ( $d['series_id'] && 'paid' === $d['admission'] ) {
+								esc_html_e( 'Tickets and details', 'club-connection-events' );
+							} elseif ( $d['series_id'] && cce_events_rsvp_enabled( $d ) ) {
+								esc_html_e( 'RSVP and details', 'club-connection-events' );
+							} else {
+								esc_html_e( 'Details', 'club-connection-events' );
+							}
+							?> &rarr;</span>
 					</span>
 				</span>
 			</a>

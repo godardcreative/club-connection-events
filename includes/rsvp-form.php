@@ -42,16 +42,19 @@ function cce_events_rsvp_max_party() {
  * Does this Event Date take RSVPs right now?
  *
  * Free, scheduled, with a venue set, not yet over, and the Event has RSVPs
- * turned on (they are on unless someone turned them off).
+ * turned on (its own switch, or the site default in Events > Settings).
  *
  * @param array $d Event Date data.
  * @return bool
  */
 function cce_events_rsvp_enabled( array $d ) {
-	$on = 'paid' !== $d['admission']
+	// An Event's saved switch wins; an Event never saved with one follows Events > Settings.
+	$flag      = (string) get_post_meta( $d['series_id'], 'cce_series_rsvp', true );
+	$series_on = '' === $flag ? cce_events_rsvp_default() : '0' !== $flag;
+	$on        = 'paid' !== $d['admission']
 		&& 'scheduled' === $d['status']
 		&& empty( $d['save_the_date'] )
-		&& '0' !== (string) get_post_meta( $d['series_id'], 'cce_series_rsvp', true )
+		&& $series_on
 		&& ! cce_events_has_ended( $d['date'], $d['start'], $d['end'], time() );
 	return (bool) apply_filters( 'cce_events_rsvp_enabled', $on, $d );
 }
