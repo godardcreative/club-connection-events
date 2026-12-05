@@ -2,12 +2,16 @@
 Contributors: andreagodard
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 0.2.2
+Stable tag: 0.2.3
 License: GPLv2 or later
 
 Events and tastings for Club Connection Pro: RSVPs, tickets with club pricing, and a door list.
 
 == Changelog ==
+
+= 0.2.3 =
+* RSVPs on or off for the whole site in Events > Settings. Turn them off to list events for promotion only. An Event's own Take RSVPs switch still wins once saved.
+* Event blocks read Details, not RSVP and details, when a free date takes no RSVPs.
 
 = 0.2.2 =
 * Club tickets per member: a limit on how many tickets each active member gets at the club price for each date, counted across orders. Tickets past it are at the general price. Set on the Event, or on one date.
